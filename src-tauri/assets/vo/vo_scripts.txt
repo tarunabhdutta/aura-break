@@ -1,0 +1,74 @@
+# AURA BREAK - Voice-Over Scripts
+# Each block below renders to one WAV named after its === id ===.
+# render_vo.ps1 splits on the "=== <id> ===" markers and pipes each block
+# to Piper, producing assets/vo/<id>.wav (normalize to -16 LUFS afterward).
+# Voice: calm female, English. Pace: unhurried, warm, low-pressure.
+
+=== eye_202020 ===
+Lift your eyes from the screen. Find something far away - a wall, a window, the far side of the room. Let your gaze rest there. Don't strain to focus. Just let it land. Twenty seconds. Your focusing muscle has been holding one distance for an hour. This is its stretch. And blink, fully. Welcome back.
+
+=== eye_palming ===
+Rub your palms together until they're warm. Now cup them gently over your closed eyes - no pressure on the eyeballs, just darkness and warmth. Let your eyes float in that dark. Drop your shoulders. Breathe slow. Sixty seconds of nothing for your eyes to see. Lower your hands. Open slowly, into soft light.
+
+=== eye_figure8 ===
+Keep your head still. With your eyes only, trace a slow figure-eight in the air in front of you. One full loop. And back the other way. Now slow horizontals - left, and right. Then vertical - up, and down. Five blinks to finish.
+
+=== eye_blink ===
+Twenty soft, full blinks - let the upper lid meet the lower completely each time. Now ten firm squeezes - shut tight for two seconds, release. Feel your eyes re-wet. Steady, conscious blinking from here.
+
+=== eye_trataka ===
+Sit steady. Soften your gaze on the flame's tip. Hold without blinking as long as is comfortable - when the eyes water, that's the cleanse, not failure. Close them. Watch the after-image fade in your mind's eye. Open. This builds steady focus and rests the deeper eye muscles before sleep.
+
+=== breath_box ===
+We'll breathe a square. Inhale, two, three, four. Hold, two, three, four. Exhale, two, three, four. Hold, two, three, four. Each side equal. This is the breath used to steady nerves under pressure - it tells your body the emergency is over.
+
+=== breath_nadi ===
+Right hand up. Thumb closes the right nostril - inhale left. Close left with the ring finger, open right - exhale right. Inhale right. Switch - exhale left. That's one round. You're balancing both hemispheres - a clean reset before a creative decision.
+
+=== breath_bhramari ===
+Inhale fully. As you exhale, make a low, steady hum - like a bee, soft in the chest. Feel it vibrate behind your eyes and in your sinuses. That vibration is stimulating the vagus nerve and releasing nitric oxide. Stress drops, the mind quiets.
+
+=== breath_kapalabhati ===
+Gentle skull-shining breath. Short, light pumps of the breath out through the nose - the inhale happens on its own. Keep the belly soft, the pumps small. This is a wake-up breath - that's why we never do it near bedtime.
+
+=== breath_478 ===
+Tongue tip behind your top teeth. Inhale quietly through the nose - two, three, four. Hold - two, three, four, five, six, seven. Exhale through the mouth with a soft whoosh - two, three, four, five, six, seven, eight. The long exhale is the off-switch. Let each round make you a little heavier.
+
+=== breath_ujjayi ===
+Breathe through the nose, but slightly narrow the back of your throat - so the breath makes a soft ocean sound. In, and out, even and long. Let that sound be the only thing you track while the render runs.
+
+=== breath_coherent ===
+We'll settle into five and a half breaths a minute - the rhythm where your heart and breath sync. Follow the ring. In, for six. Out, for six. Nothing forced. Just ride the wave.
+
+=== move_backext ===
+Stand up. Feet hip-width. Place your hands on your lower back, fingers pointing down. Now gently ease your hips forward and arch backward - only as far as is comfortable, no strain. You've been folded forward at this desk for ninety minutes - this is the opposite, and your spine needs it. Hold three slow breaths, and rise. Two more. This is the single most important thing you'll do for your back today.
+
+=== move_catcow ===
+Sit tall, hands on knees. Inhale - drop the belly, roll the shoulders back, lift the chest and gaze. That's Cow. Exhale - round the spine, tuck the chin, pull the navel in. That's Cat. Move slowly with the breath - you're pumping fresh fluid through every disc. Stay in the comfortable middle of the range.
+
+=== move_wrist ===
+Hands out. Spread the fingers wide, and make soft fists. Now circle the wrists - five each way. Press your palms together at your chest - prayer position - and lower the hands while keeping the palms touching, feel the forearm stretch. Now backs of the hands together, reverse prayer, lift gently. Your hands draw and animate all day - give them this.
+
+=== move_neck ===
+Sit tall. Drop the right ear toward the right shoulder - slow. Roll the chin down across the chest, to the left. Half-circles, front only - never roll the head all the way back. Now look gently up, down, left, right, returning to centre each time.
+
+=== move_shoulder ===
+Big shoulder rolls - up, back, down. Now eagle arms - cross the arms in front, hook the elbows, lift them slightly, feel the stretch between your shoulder blades. Hold three breaths. Switch the cross. This is where the tablet-hunch lives.
+
+=== move_chestopen ===
+Find a wall or doorframe. Forearm flat against it, elbow at shoulder height. Gently turn your body away. Feel the chest open. Hold thirty seconds, then switch sides. You round forward all day - this opens what the screen closes.
+
+=== move_legsup ===
+Lie down near a wall. Swing your legs up so they rest against it, hips a little away from the wall. Arms relaxed at your sides. Now do nothing for five minutes. Let gravity drain the fatigue from your legs back toward your heart. Breathe slow. There's nothing to achieve here.
+
+=== move_twist ===
+Sit tall, both feet flat. Inhale to lengthen the spine. Exhale, turn gently to the right - one hand on the chair back, the other on your knee. Twist from the belly, not the neck. Stay tall. Three breaths, release. Other side.
+
+=== med_bodyscan ===
+Settle in, and let your weight sink. We'll move attention slowly through the body. Begin at the crown of the head. Notice, without changing anything. The forehead, softening. The jaw, releasing. The shoulders, dropping away from the ears. Down through the arms, the hands. The chest, rising and falling on its own. The belly. The back, the hips. The legs, heavy. The feet. The whole body, resting, breathing, complete.
+
+=== med_nidra11 ===
+Lie down. Let the floor take all your weight. There is nothing to do now, nowhere to be. We'll move awareness through the body, and you simply notice - no effort. Bring awareness to the right hand, the right thumb, each finger in turn, the palm, the wrist. The whole right arm. Now the left. Stay on the edge of sleep. If you drift off, that's the practice working.
+
+=== winddown_encourage ===
+You've worked hard today. Let's land it gently. The work will still be here tomorrow - your rest won't keep if you skip it. Tonight, aim to be in bed by three. Tomorrow, try ten to three. Small steps. Your best creative work is waiting on the other side of good sleep.

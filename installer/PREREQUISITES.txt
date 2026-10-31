@@ -1,0 +1,46 @@
+AURA BREAK - BUILD PREREQUISITES
+================================
+
+Run .\setup_prerequisites.ps1 once to install the tools, or install them yourself:
+
+1. Rust stable, x86_64-pc-windows-msvc (1.77 or newer), from rustup.rs
+2. Microsoft C++ Build Tools, "Desktop development with C++" workload
+3. Node.js 20 LTS or newer
+4. pnpm: npm install -g pnpm
+5. NSIS 3.x, with makensis.exe on PATH
+6. signtool.exe, only if you code sign (ships with the Windows SDK)
+
+MICROSOFT REDISTRIBUTABLES
+--------------------------
+The installer embeds two Microsoft files so it can install with no internet.
+They are about 240 MB together and are NOT in this repository.
+
+Download them once:
+
+    .\scripts\fetch_redist.ps1
+
+That places these two files in installer\redist\:
+
+    MicrosoftEdgeWebView2RuntimeInstallerX64.exe
+        Evergreen Standalone Installer (x64), NOT the small bootstrapper.
+        https://go.microsoft.com/fwlink/?linkid=2124701
+
+    VC_redist.x64.exe
+        Visual C++ 2015-2022 Redistributable (x64).
+        https://aka.ms/vs/17/release/vc_redist.x64.exe
+
+They are Microsoft software under Microsoft's own licence terms. Read those
+terms before you distribute an installer that contains them.
+
+Optional, for a portable build with no WebView2 dependency: put a Fixed Version
+WebView2 runtime folder at installer\redist\webview2-fixed\ (from Microsoft's
+WebView2 download page). make_portable.ps1 copies it if present.
+
+BUILD
+-----
+    .\build_installer.ps1                  (unsigned)
+    .\build_installer.ps1 -Version 0.1.0   (explicit version)
+
+Signed build: set AURABREAK_CERT_PATH and AURABREAK_CERT_PASSWORD first.
+
+Output: dist\AuraBreak_Setup_v<VERSION>_offline.exe and its .sha256

@@ -1,0 +1,99 @@
+// Typed bridge to the Rust core. Mirrors src-tauri/src/ipc.rs.
+// Keep these types in sync with the Rust structs (Phase 3 IPC contract).
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+
+export type EngineState =
+  | "Boot" | "Idle" | "Focus" | "MicroBreak" | "ShortBreak" | "LongBreak"
+  | "MealBreak" | "WindDown" | "Away" | "KnownAbsence" | "RenderMode" | "Paused";
+
+export type DayPhase =
+  | "Predawn" | "Morning" | "Day" | "Evening" | "Night" | "WindDown";
+
+export interface EngineSnapshot {
+  state: EngineState;
+  next_break_in_s: number;
+  strain_index: number;
+  tier: number;
+  active_protocol: string | null;
+  day_phase: DayPhase;
+  calibrating: boolean;
+}
+
+export interface Protocol {
+  id: string;
+  name: string;
+  category: "Eye" | "Breath" | "Move" | "Meditation";
+  duration_s: number;
+  lumbar_safe: boolean;
+  contraindication: string;
+  mechanism: string;
+  allowed_hours: [number, number];
+  vo_asset: string;
+  demo_asset: string;
+}
+
+export interface RoutineAnchor {
+  id: number;
+  kind: string;
+  label: string;
+  start_min: number;
+  window_start_min: number;
+  window_end_min: number;
+  min_duration_s: number;
+  mandatory: boolean;
+  requires_confirm: boolean;
+  enabled: boolean;
+  done_today: boolean;
+}
+
+export interface Dashboard {
+  range: string;
+  focus_seconds: number;
+  breaks_taken: number;
+  breaks_skipped: number;
+  hydration_glasses: number;
+  avg_strain: number;
+  dominant_fatigue: string;
+  insight: string;
+}
+
+// ---- command wrappers ----------------------------------------------
+export const api = {
+  getEngineState: () => invoke<EngineSnapshot>("get_engine_state"),
+  startBreakNow: (break_type?: string) =>
+    invoke("start_break_now", { breakType: break_type }),
+  snoozeBreak: (minutes: number) => invoke("snooze_break", { minutes }),
+  skipBreak: (break_id: number, reason: string) =>
+    invoke("skip_break", { breakId: break_id, reason }),
+  completeBreak: (break_id: number, break_type: string, duration_s: number, helpful?: number) =>
+    invoke("complete_break", { breakId: break_id, breakType: break_type, durationS: duration_s, helpful }),
+  logManualBreak: (label: string, start?: string, end?: string) =>
+    invoke("log_manual_break", { label, start, end }),
+  logHydration: (glasses: number) => invoke<{ total_today: number }>("log_hydration", { glasses }),
+  logMeal: (meal_type: string, on_time?: boolean) =>
+    invoke("log_meal", { mealType: meal_type, onTime: on_time }),
+  submitEnergy: (energy: number, flow?: number) => invoke("submit_energy", { energy, flow }),
+  submitMood: (mood: string, note?: string) => invoke("submit_mood", { mood, note }),
+  getDashboard: (range: "day" | "week") => invoke<Dashboard>("get_dashboard", { range }),
+  getSettings: () => invoke<Record<string, string>>("get_settings"),
+  updateSetting: (key: string, value: string) => invoke("update_setting", { key, value }),
+  getRoutineAnchors: () => invoke<RoutineAnchor[]>("get_routine_anchors"),
+  updateRoutineAnchor: (id: number, new_start_min: number) =>
+    invoke<{ ok: boolean; applied_min: number; clamped: boolean }>(
+      "update_routine_anchor", { id, newStartMin: new_start_min }),
+  confirmYogaClass: () => invoke("confirm_yoga_class"),
+  getContentPack: () => invoke<Protocol[]>("get_content_pack"),
+  enableWebcam: (consent: boolean) => invoke("enable_webcam", { consent }),
+  recalibrateStrain: () => invoke("recalibrate_strain"),
+  exportData: (format: "csv" | "md") => invoke<{ path: string }>("export_data", { format }),
+  pauseApp: () => invoke("pause_app"),
+  resumeApp: () => invoke("resume_app"),
+};
+
+export function on<T>(event: string, cb: (payload: T) => void): Promise<UnlistenFn> {
+  return listen<T>(event, (e) => cb(e.payload));
+}
+
+export const minToHHMM = (m: number) =>
+  `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;

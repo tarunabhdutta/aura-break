@@ -1,0 +1,5 @@
+# pnpm reads build-script approvals from here.
+# esbuild ships a prebuilt platform binary; its build script is required
+# for vite to bundle the frontend.
+allowBuilds:
+  esbuild: true

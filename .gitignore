@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+src-tauri/target/
+src-tauri/gen/
+installer/stage/
+*.tsbuildinfo
+
+# Microsoft redistributables, fetched by scripts/fetch_redist.ps1
+installer/redist/*
+!installer/redist/README.txt
+
+# Bundled binary assets, produced or fetched at build time
+src-tauri/assets/tts/*.exe
+src-tauri/assets/tts/voices/*.onnx
+
+# User data
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+portable.flag
+
+# Secrets and signing
+.env
+.env.*
+*.pfx
+*.pem
+*.key
+client_secret*.json
+token*.json
+
+# Logs and caches
+*.log
+.cache/
+
+# Operating system
+.DS_Store
+Thumbs.db

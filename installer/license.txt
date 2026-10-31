@@ -1,0 +1,16 @@
+AURA BREAK
+Copyright (c) 2026 Tarunabh Dutta (TD Film Studio). All rights reserved.
+
+This software runs entirely on your machine. It makes no internet
+connection at install time or at runtime, collects no telemetry, and
+requires no account or activation.
+
+No right to copy, modify, distribute, sublicense or sell this software
+is granted without prior written permission from the copyright holder.
+
+Bundled third-party components keep their own licences; see
+THIRD_PARTY_NOTICES.md in the source repository.
+
+Provided as-is, without warranty. The break and wellness protocols are
+educational and are not medical advice. Consult a qualified professional
+for any health condition, including back or eye complaints.

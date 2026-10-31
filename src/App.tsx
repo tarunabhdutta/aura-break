@@ -1,0 +1,53 @@
+import { useEffect, useState } from "react";
+import Dashboard from "./screens/Dashboard";
+import BreakScreen from "./screens/BreakScreen";
+import Hud from "./screens/Hud";
+import Onboarding from "./screens/Onboarding";
+import Settings from "./screens/Settings";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { api, on } from "./lib/ipc";
+
+// Lightweight hash router — Tauri opens windows at index.html#/route.
+function useHashRoute() {
+  const [hash, setHash] = useState(window.location.hash || "#/dashboard");
+  useEffect(() => {
+    const fn = () => setHash(window.location.hash || "#/dashboard");
+    window.addEventListener("hashchange", fn);
+    const un = on<string>("ui://navigate", (route) => {
+      window.location.hash = `#/${route}`;
+    });
+    return () => {
+      window.removeEventListener("hashchange", fn);
+      un.then((u) => u());
+    };
+  }, []);
+  return hash;
+}
+
+export default function App() {
+  const hash = useHashRoute();
+  const [path, query] = parseHash(hash);
+
+  // First run: the main window starts hidden, so show it with the setup.
+  useEffect(() => {
+    if (getCurrentWindow().label !== "main") return;
+    api.getSettings().then((s) => {
+      if (s.onboarded !== "true") {
+        window.location.hash = "#/onboarding";
+        getCurrentWindow().show();
+      }
+    });
+  }, []);
+
+  if (path === "/break") return <BreakScreen query={query} />;
+  if (path === "/hud") return <Hud query={query} />;
+  if (path === "/onboarding") return <Onboarding />;
+  if (path === "/settings") return <Settings />;
+  return <Dashboard />;
+}
+
+function parseHash(hash: string): [string, URLSearchParams] {
+  const raw = hash.replace(/^#/, "");
+  const [p, q] = raw.split("?");
+  return [p || "/dashboard", new URLSearchParams(q || "")];
+}

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Events and window access for the app's own windows. No network or shell permissions.",
+  "windows": ["main", "hud", "break"],
+  "permissions": ["core:default", "core:window:allow-show"]
+}

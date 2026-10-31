@@ -1,0 +1,51 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "AURA BREAK",
+  "version": "0.1.0",
+  "identifier": "com.aurabreak.app",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:1420",
+    "beforeDevCommand": "pnpm dev",
+    "beforeBuildCommand": "pnpm build"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: asset:; media-src 'self' asset:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ipc:; font-src 'self'",
+      "assetProtocol": { "enable": true, "scope": ["$RESOURCE/assets/**"] }
+    },
+    "windows": [
+      {
+        "label": "main",
+        "title": "AURA BREAK",
+        "width": 1080,
+        "height": 720,
+        "minWidth": 880,
+        "minHeight": 600,
+        "visible": false,
+        "decorations": true,
+        "transparent": false,
+        "theme": "Dark"
+      }
+    ],
+    "trayIcon": {
+      "id": "aura-tray",
+      "iconPath": "icons/32x32.png",
+      "tooltip": "AURA BREAK"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico"],
+    "resources": ["assets/**/*", "migrations/**/*"],
+    "windows": {
+      "nsis": {
+        "compression": "lzma",
+        "installMode": "both",
+        "languages": ["English"]
+      }
+    }
+  }
+}
