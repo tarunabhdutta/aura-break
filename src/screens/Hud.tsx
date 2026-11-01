@@ -1,15 +1,34 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { api, type Protocol } from "../lib/ipc";
+import AuraWisp from "../world/AuraWisp";
+import { PLATES, realmOf, type PlateName } from "../world/plates";
 
-// Tier-2 floating mini HUD — translucent, corner-docked. Rust closes this
-// window when a break starts, snoozes or is skipped.
+// Tier-2 floating mini HUD — a small window on the valley, corner-docked, with Aura asking.
+// Rust closes this window when a break starts, snoozes or is skipped.
 export default function Hud({ query }: { query: URLSearchParams }) {
   const anchor = query.get("anchor");
   return anchor ? (
     <AnchorCard kind={anchor} label={query.get("label") ?? anchor} urgent={query.get("urgent") === "1"} />
   ) : (
     <BreakCard query={query} />
+  );
+}
+
+function Card({ plate, tone, mood, children }: { plate: PlateName; tone?: string; mood?: "calm" | "speak"; children: React.ReactNode }) {
+  return (
+    <motion.div className="hud-transparent h-full p-1.5"
+      initial={{ opacity: 0, x: 40, scale: 0.97 }} animate={{ opacity: 1, x: 0, scale: 1 }}
+      transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}>
+      <div className="relative h-full overflow-hidden rounded-2xl border border-white/15 text-white hud-card">
+        <img src={PLATES[plate]} alt="" className="absolute inset-0 h-full w-full object-cover ken-burns" />
+        <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/55 to-black/35" />
+        <div className="relative h-full flex items-center gap-1 pl-1 pr-3">
+          <AuraWisp size={84} mood={mood ?? "speak"} tone={tone} />
+          <div className="min-w-0 flex-1">{children}</div>
+        </div>
+      </div>
+    </motion.div>
   );
 }
 
@@ -34,42 +53,38 @@ function BreakCard({ query }: { query: URLSearchParams }) {
   if (!protocol) return <div className="hud-transparent h-full" />;
 
   return (
-    <motion.div initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} className="hud-transparent h-full p-2">
-      <div className="rounded-xl bg-hud-panel/90 backdrop-blur border border-hud-edge p-4 text-hud-text">
-        <div className="flex items-center justify-between">
-          <span className="text-hud-teal tracking-widest text-sm uppercase">{protocol.name}</span>
-          <button onClick={() => api.skipBreak(breakId, "not_now")} aria-label="Skip this break"
-            className="text-hud-dim hover:text-hud-text">✕</button>
-        </div>
-        <p className="mt-1 text-xs text-hud-dim">{protocol.mechanism}</p>
-        <div className="mt-3 flex gap-2">
-          <button onClick={() => api.startBreakNow(breakType, protocol.id, breakId)}
-            className="flex-1 py-1.5 rounded bg-hud-teal text-hud-bg text-sm">Start now</button>
-          <button onClick={snooze} disabled={noSnooze}
-            className="flex-1 py-1.5 rounded border border-hud-edge text-sm disabled:opacity-40">
-            {noSnooze ? "No snoozes left" : "Snooze 5 min"}
-          </button>
-        </div>
+    <Card plate={realmOf(protocol.category).plate}>
+      <div className="flex items-start justify-between gap-2">
+        <span className="font-display text-[17px] leading-tight">{protocol.name}</span>
+        <button onClick={() => api.skipBreak(breakId, "not_now")} aria-label="Skip this break"
+          className="text-white/60 hover:text-white">✕</button>
       </div>
-    </motion.div>
+      <p className="mt-0.5 text-[11px] leading-snug text-white/75 line-clamp-2">{protocol.mechanism}</p>
+      <div className="mt-2 flex gap-2">
+        <button onClick={() => api.startBreakNow(breakType, protocol.id, breakId)}
+          className="btn-glow flex-1 !py-1 !px-2 text-xs">Start now</button>
+        <button onClick={snooze} disabled={noSnooze}
+          className="btn-ghost flex-1 !py-1 !px-2 text-xs disabled:opacity-40">
+          {noSnooze ? "No snoozes left" : "Snooze 5 min"}
+        </button>
+      </div>
+    </Card>
   );
 }
 
 function AnchorCard({ kind, label, urgent }: { kind: string; label: string; urgent: boolean }) {
   return (
-    <motion.div initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} className="hud-transparent h-full p-2">
-      <div className="rounded-xl bg-hud-panel/90 backdrop-blur border border-hud-edge p-4 text-hud-text">
-        <div className={`tracking-widest text-sm uppercase ${urgent ? "text-hud-amber" : "text-hud-teal"}`}>{label}</div>
-        <p className="mt-1 text-xs text-hud-dim">
-          {urgent ? "Its window closes in 15 minutes." : "It's time. The screen can wait."}
-        </p>
-        <div className="mt-3 flex gap-2">
-          <button onClick={() => api.anchorDone(kind)} className="flex-1 py-1.5 rounded bg-hud-teal text-hud-bg text-sm">
-            {kind === "yoga" ? "Starting it" : "Done"}
-          </button>
-          <button onClick={() => api.closeAnchor()} className="flex-1 py-1.5 rounded border border-hud-edge text-sm">Later</button>
-        </div>
+    <Card plate={kind === "yoga" ? "terrace" : "valleyDusk"} tone={urgent ? "#f0b54f" : undefined}>
+      <div className={`font-display text-[17px] leading-tight ${urgent ? "text-amber-200" : ""}`}>{label}</div>
+      <p className="mt-0.5 text-[11px] leading-snug text-white/75">
+        {urgent ? "Its window closes in 15 minutes." : "It's time. The screen can wait."}
+      </p>
+      <div className="mt-2 flex gap-2">
+        <button onClick={() => api.anchorDone(kind)} className="btn-glow flex-1 !py-1 !px-2 text-xs">
+          {kind === "yoga" ? "Starting it" : "Done"}
+        </button>
+        <button onClick={() => api.closeAnchor()} className="btn-ghost flex-1 !py-1 !px-2 text-xs">Later</button>
       </div>
-    </motion.div>
+    </Card>
   );
 }

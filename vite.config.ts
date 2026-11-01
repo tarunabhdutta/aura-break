@@ -12,5 +12,6 @@ export default defineConfig({
     target: "es2022",
     minify: "esbuild",
     sourcemap: false,
+    assetsInlineLimit: 0, // the CSP allows fonts only from the app itself, never data: URLs
   },
 });

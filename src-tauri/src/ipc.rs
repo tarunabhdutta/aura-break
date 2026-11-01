@@ -230,6 +230,37 @@ pub fn submit_mood(state: State<AppState>, mood: String, note: Option<String>) -
     Ok(json!({ "ok": true }))
 }
 
+// ---- journey --------------------------------------------------------
+// Lanterns only ever add up: every completed break, for good.
+#[tauri::command]
+pub fn get_journey(state: State<AppState>) -> R<Value> {
+    let db = state.db.lock();
+    let conn = db.conn();
+    let total: i64 = conn
+        .query_row("SELECT count(*) FROM break_events WHERE status='completed'", [], |r| r.get(0))
+        .unwrap_or(0);
+    let days_active: i64 = conn
+        .query_row(
+            "SELECT count(DISTINCT date(queued_at,'localtime')) FROM break_events WHERE status='completed'",
+            [], |r| r.get(0),
+        )
+        .unwrap_or(0);
+    let mut by_realm = serde_json::Map::new();
+    let mut stmt = conn
+        .prepare(
+            "SELECT substr(protocol_id, 1, instr(protocol_id, '.') - 1), count(*) FROM break_events
+             WHERE status='completed' AND instr(COALESCE(protocol_id,''), '.') > 0 GROUP BY 1",
+        )
+        .map_err(e)?;
+    let rows = stmt
+        .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))
+        .map_err(e)?;
+    for row in rows.flatten() {
+        by_realm.insert(row.0, json!(row.1));
+    }
+    Ok(json!({ "total": total, "by_realm": by_realm, "days_active": days_active }))
+}
+
 // ---- dashboard ------------------------------------------------------
 #[tauri::command]
 pub fn get_dashboard(state: State<AppState>, range: String) -> R<Value> {

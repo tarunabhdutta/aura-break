@@ -1,10 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, type Protocol } from "../lib/ipc";
 import timing from "../lib/vo_timing.json";
 import BreathingPacer from "../components/BreathingPacer";
 import DemoFigure from "../components/DemoFigure";
+import Scene from "../world/Scene";
+import AuraWisp from "../world/AuraWisp";
+import { GhostButton, GlowButton, LanternRise, Page } from "../world/ui";
+import { realmOf } from "../world/plates";
+import { levelOf } from "../world/journey";
 
 const voSecs = (p: Protocol) =>
   (timing as Record<string, number>)[p.vo_asset.replace(/^vo\//, "").replace(/\.ogg$/, "")] ?? 0;
@@ -17,7 +22,7 @@ function leave() {
   if (getCurrentWindow().label === "main") window.location.hash = "#/dashboard";
 }
 
-// Tier-3 full-screen guided break: demo + voice + pacer + countdown.
+// Tier-3 full-screen guided break: you go to the place, and the guide shows you what to do.
 export default function BreakScreen({ query }: { query: URLSearchParams }) {
   const protocolId = query.get("p") ?? "eye.202020";
   const breakId = Number(query.get("b") ?? -1);
@@ -26,6 +31,7 @@ export default function BreakScreen({ query }: { query: URLSearchParams }) {
   const [remaining, setRemaining] = useState(0);
   const [done, setDone] = useState(false);
   const [voiceOn, setVoiceOn] = useState(true);
+  const [lanterns, setLanterns] = useState(0);
   const audioStarted = useRef(false);
 
   useEffect(() => {
@@ -40,6 +46,7 @@ export default function BreakScreen({ query }: { query: URLSearchParams }) {
         api.startSessionAudio(p.id);
       }
     });
+    api.getJourney().then((j) => setLanterns(j.total)).catch(() => {});
     return () => { api.stopSessionAudio(); };
   }, [protocolId]);
 
@@ -76,58 +83,78 @@ export default function BreakScreen({ query }: { query: URLSearchParams }) {
 
   if (!protocol) return <div className="h-full bg-hud-bg" />;
 
+  const realm = realmOf(protocol.category);
+  const newTotal = lanterns + 1;
+  const levelUp = levelOf(newTotal).number > levelOf(lanterns).number;
+
   return (
-    <div className="h-full w-full bg-hud-bg flex flex-col items-center justify-center gap-8 p-12">
-      <div className="text-center">
-        <h1 className="text-3xl tracking-[0.3em] text-hud-teal uppercase">{protocol.name}</h1>
-        <p className="mt-2 text-sm text-hud-dim">{protocol.mechanism}</p>
-      </div>
+    <Page>
+      <Scene plate={realm.plate} pull={protocol.id === "eye.202020"} shade="deep">
+        <div className="relative h-full w-full flex flex-col items-center px-10 pt-7 pb-6">
+          <motion.div className="text-center" initial={{ opacity: 0, y: -14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9 }}>
+            <div className="text-xs uppercase tracking-[0.35em] text-amber-200/90">{realm.place}</div>
+            <h1 className="mt-1 font-display text-4xl tracking-wide text-white drop-shadow-lg">{protocol.name}</h1>
+            {!done && <p className="mx-auto mt-2 max-w-2xl text-sm leading-snug text-white/80 drop-shadow">{protocol.mechanism}</p>}
+          </motion.div>
 
-      <div className="flex items-center gap-16">
-        {isBreath ? (
-          <BreathingPacer
-            protocolId={protocol.id}
-            waitSecs={voiceOn ? Math.ceil(voSecs(protocol)) : 0}
-            onWord={(w) => api.playWord(w)}
-          />
-        ) : (
-          <div className="w-72 h-72 rounded-lg bg-hud-panel border border-hud-edge p-4">
-            <DemoFigure name={protocol.demo_asset} />
+          <div className="flex-1 min-h-0 w-full flex items-center justify-center">
+            <AnimatePresence mode="wait">
+              {!done ? (
+                <motion.div key="guide" className="flex items-center justify-center"
+                  initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.03 }} transition={{ duration: 0.8 }}>
+                  {isBreath ? (
+                    <BreathingPacer
+                      protocolId={protocol.id}
+                      waitSecs={voiceOn ? Math.ceil(voSecs(protocol)) : 0}
+                      onWord={(w) => api.playWord(w)}
+                    />
+                  ) : (
+                    <div className="w-[min(50vh,500px)] h-[min(50vh,500px)]">
+                      <DemoFigure name={protocol.demo_asset} />
+                    </div>
+                  )}
+                </motion.div>
+              ) : (
+                <motion.div key="done" className="absolute inset-0"
+                  initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8 }}>
+                  <LanternRise caption={levelUp ? `You are now ${levelOf(newTotal).name}` : `Lantern ${newTotal} is lit in your valley`} />
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
-        )}
-      </div>
 
-      <div className="w-1/2">
-        <div className="h-1.5 bg-hud-edge rounded">
-          <motion.div
-            className="h-full bg-hud-teal rounded"
-            animate={{ width: `${pct}%` }}
-            transition={{ ease: "linear" }}
-          />
-        </div>
-        <div className="mt-2 text-center text-hud-dim text-sm">{clock}</div>
-      </div>
+          <div className="relative w-full max-w-xl">
+            <div className="h-1.5 rounded-full bg-white/15 overflow-hidden">
+              <motion.div className="h-full rounded-full bg-gradient-to-r from-hud-teal to-amber-300"
+                animate={{ width: `${pct}%` }} transition={{ ease: "linear", duration: 1 }}
+                style={{ boxShadow: "0 0 12px #4fd1c5" }} />
+            </div>
+            <div className="mt-1.5 text-center text-sm tabular-nums text-white/80">{clock}</div>
+          </div>
 
-      {protocol.contraindication && (
-        <p className="text-amber-300/80 text-xs">⚠ {protocol.contraindication}</p>
-      )}
+          {protocol.contraindication && (
+            <p className="mt-2 rounded-full bg-black/40 px-3 py-1 text-xs text-amber-200/90">⚠ {protocol.contraindication}</p>
+          )}
 
-      {!done ? (
-        <div className="flex gap-4">
-          <button onClick={skip} className="px-5 py-2 rounded border border-hud-edge text-hud-dim hover:text-hud-text">
-            Skip
-          </button>
-        </div>
-      ) : (
-        <div className="flex flex-col items-center gap-3">
-          <p className="text-hud-text">Did that help?</p>
-          <div className="flex gap-3">
-            <button onClick={() => finish(1)} className="px-5 py-2 rounded bg-hud-teal text-hud-bg">Yes</button>
-            <button onClick={() => finish(0)} className="px-5 py-2 rounded border border-hud-edge text-hud-text">A little</button>
-            <button onClick={() => finish(-1)} className="px-5 py-2 rounded border border-hud-edge text-hud-dim">Not really</button>
+          <div className="relative mt-2 flex items-center justify-center">
+            {!done ? (
+              <GhostButton onClick={skip}>Skip</GhostButton>
+            ) : (
+              <motion.div className="flex items-center gap-4" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4, duration: 0.7 }}>
+                <AuraWisp size={92} mood="happy" />
+                <div className="flex flex-col items-center gap-2">
+                  <p className="font-display text-xl text-white">Did that help?</p>
+                  <div className="flex gap-2.5">
+                    <GlowButton onClick={() => finish(1)}>Yes</GlowButton>
+                    <GhostButton onClick={() => finish(0)}>A little</GhostButton>
+                    <GhostButton onClick={() => finish(-1)}>Not really</GhostButton>
+                  </div>
+                </div>
+              </motion.div>
+            )}
           </div>
         </div>
-      )}
-    </div>
+      </Scene>
+    </Page>
   );
 }

@@ -4,13 +4,24 @@ AURA BREAK is a break coach that sits in the Windows tray. Everything stays on y
 
 The breaks, wellness and yoga content is educational, not medical advice. For any back, eye or health concern, consult a qualified professional.
 
+## The valley
+
+The app is one place, a valley, with a small water spirit called Aura as your guide. Each kind of break has its own location:
+
+- **The Far Ridge:** eyes
+- **The Lotus Lake:** breath
+- **The Cedar Terrace:** movement
+- **The Lamp Sanctum:** meditation
+
+Every break you finish or log lights a lantern over the valley. Lanterns raise your level: First Light, Lamp Bearer (5), Path Walker (15), Valley Friend (40), Ridge Keeper (100), Keeper of the Valley (250). A missed break takes nothing away.
+
 ## First run
 
-A setup of seven short cards appears the first time.
+A setup of seven short cards appears the first time, each in a different location.
 
 1. **Welcome.** Read and click Next.
 2. **Your day.** Explains that work hours, meals and yoga are editable later.
-3. **Your body.** Tick anything to protect: lower back or slip disc, knee, wrist, neck. Lower-back mode replaces loaded forward bends with a standing back-extension.
+3. **Your body.** Click the parts to protect on the figure: lower back or slip disc, knee, wrist, neck. Lower-back mode replaces loaded forward bends with a standing back-extension.
 4. **What matters most.** An explanation of priorities.
 5. **Coaching style.** Choose gentle, firm or drill-sergeant.
 6. **How it senses fatigue.** Keyboard and mouse timing and counts only, never what you type. It never uses a camera.
@@ -41,9 +52,9 @@ When your PC is busy with a long render, AURA BREAK offers a longer recovery ses
 
 ## During a break
 
-A calm voice talks you through the session while a background track plays under it. The screen shows the name, an animated demo of the movement and a timer. Breathing sessions speak their introduction, then a pacer ring shows when to inhale, hold and exhale, and the voice counts the first few rounds in. When the time is up, a chime and a closing line play and the app asks whether it helped.
+A calm voice talks you through the session while a background track plays under it. The screen takes you to the location for that break and shows the name, an animated guide to follow and a timer. In a breathing session you hear the introduction first, with **Listen** on screen. Then a lotus opens as you breathe in and closes as you breathe out, and the voice counts the first few rounds in. When the time is up, a chime and a closing line play, a lantern rises, and the app asks whether it helped.
 
-To start any session yourself, open the dashboard and click **Sessions**. They are:
+To start any session yourself, click a location on the valley map, or click **Sessions** on the dashboard. They are:
 
 - **Eyes:** 20-20-20 distance gaze, palming, figure-8 and saccades, blink restoration, candle gaze.
 - **Breath:** box breathing, Nadi Shodhana, Bhramari, gentle Kapalabhati (daytime only), 4-7-8, Ujjayi, coherent breathing.
@@ -52,13 +63,13 @@ To start any session yourself, open the dashboard and click **Sessions**. They a
 
 ## The dashboard
 
-Open it from the tray. **Start break now** picks a session for you. The panel shows the time to your next break, focus hours, breaks taken and skipped, hydration (**+ glass** adds one), your Strain Index and one plain insight. Use **day** and **week** to change the range, and the **Mood** and **Energy** buttons to note how you feel.
+Open it from the tray. The valley fills the window, and the panels along the bottom show the time to your next break, focus hours, breaks taken and skipped, hydration (**+ glass** adds one) and your Strain Index. **Start break now** picks a session for you. Aura's note at the top right gives one plain insight. Use **Day** and **Week** to change the range, and the **Mood** and **Energy** buttons to note how you feel.
 
 The Strain Index compares your typing and mouse rhythm with your own 7-day baseline, so it takes about a week to settle.
 
 **Export:** click the CSV or Markdown export button on the dashboard. The file is written to your data folder as `aura_export.csv` or `aura_export.md`.
 
-**Log a break** records a break you took away from the app.
+**Log a break** records a break you took away from the app, and lights a lantern for it.
 
 ## Settings
 
@@ -91,6 +102,10 @@ Open the dashboard, then Settings.
 **Privacy**
 
 - Shows where your data lives, with **Export all data (CSV)**.
+
+**Motion**
+
+- **Full** or **Calm**. Calm stills the drifting and the particles. The app also follows the Windows setting to reduce animation.
 
 ## Backing up
 

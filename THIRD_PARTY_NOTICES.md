@@ -10,6 +10,8 @@ The tables come from `pnpm-lock.yaml`, `Cargo.lock` and each package's metadata.
 - **NVIDIA NVML:** read at run time through `nvml-wrapper` where an NVIDIA driver is present. It is not bundled.
 - **Voice and sound:** the spoken voice, chimes and rain, river, forest, tanpura and lo-fi backgrounds were produced with ElevenLabs on the author's account and ship as audio files. ElevenLabs is not bundled and the app never contacts it. They are covered by the LICENSE of this repository, subject to ElevenLabs' terms. The binaural tracks are synthesised by `scripts/build_audio.py`.
 - **NSIS:** builds the installer. zlib/libpng licence.
+- **Fonts:** Marcellus (Astigmatic) and Manrope (Mikhail Sharanda), through Fontsource, under the SIL Open Font License 1.1.
+- **Location pictures:** the eight pictures in `src/assets/world/` were produced with Nano Banana 2.1 on the author's account and ship as image files. They are covered by the LICENSE of this repository, subject to that service's terms.
 
 
 ## JavaScript packages shipped in the app

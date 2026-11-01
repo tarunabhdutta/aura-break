@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { MotionConfig } from "framer-motion";
 import Dashboard from "./screens/Dashboard";
 import BreakScreen from "./screens/BreakScreen";
 import Hud from "./screens/Hud";
@@ -42,11 +43,42 @@ export default function App() {
     });
   }, []);
 
+  // Honour "less motion", from Windows or from Settings.
+  useEffect(() => {
+    api.getSettings().then((s) => {
+      const calm = s.motion === "calm" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      document.documentElement.dataset.motion = calm ? "calm" : "full";
+    }).catch(() => {});
+  }, []);
+
+  const awake = useWindowAwake();
+  if (!awake) return <div className="h-full bg-hud-bg" />;
+
+  return <MotionConfig reducedMotion="user"><Route path={path} query={query} /></MotionConfig>;
+}
+
+// The main window spends most of its life hidden in the tray, and a hidden webview keeps
+// animating. So the world is only on the page while the window can be seen.
+function useWindowAwake() {
+  const win = getCurrentWindow();
+  const [awake, setAwake] = useState(win.label !== "main");
+  useEffect(() => {
+    if (win.label !== "main") return;
+    let alive = true;
+    const check = () => win.isVisible().then((v) => { if (alive) setAwake(v); }).catch(() => {});
+    check();
+    const t = setInterval(check, 500);
+    return () => { alive = false; clearInterval(t); };
+  }, []);
+  return awake;
+}
+
+function Route({ path, query }: { path: string; query: URLSearchParams }) {
   if (path === "/break") return <BreakScreen query={query} />;
   if (path === "/hud") return <Hud query={query} />;
   if (path === "/onboarding") return <Onboarding />;
   if (path === "/settings") return <Settings />;
-  if (path === "/library") return <Library />;
+  if (path === "/library") return <Library query={query} />;
   if (path === "/log-break") return <LogBreak />;
   if (import.meta.env.DEV && path === "/demo-sheet") return <DemoSheet />;
   return <Dashboard />;

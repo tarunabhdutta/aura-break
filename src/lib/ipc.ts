@@ -47,6 +47,13 @@ export interface RoutineAnchor {
   done_today: boolean;
 }
 
+// Lanterns: every break ever taken, by the part of the valley it belongs to.
+export interface Journey {
+  total: number;
+  by_realm: Record<string, number>;
+  days_active: number;
+}
+
 export interface Dashboard {
   range: string;
   focus_seconds: number;
@@ -84,6 +91,7 @@ export const api = {
   submitEnergy: (energy: number, flow?: number) => invoke("submit_energy", { energy, flow }),
   submitMood: (mood: string, note?: string) => invoke("submit_mood", { mood, note }),
   getDashboard: (range: "day" | "week") => invoke<Dashboard>("get_dashboard", { range }),
+  getJourney: () => invoke<Journey>("get_journey"),
   getSettings: () => invoke<Record<string, string>>("get_settings"),
   updateSetting: (key: string, value: string) => invoke("update_setting", { key, value }),
   getRoutineAnchors: () => invoke<RoutineAnchor[]>("get_routine_anchors"),

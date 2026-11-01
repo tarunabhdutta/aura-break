@@ -1,6 +1,6 @@
 [package]
 name = "aura-break"
-version = "1.0.0"
+version = "1.1.0"
 description = "AURA BREAK — offline desktop wellness assistant"
 authors = ["Tarunabh Dutta"]
 license = "LicenseRef-Proprietary"

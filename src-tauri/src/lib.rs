@@ -87,6 +87,7 @@ pub fn run() {
             ipc::log_meal,
             ipc::submit_energy,
             ipc::submit_mood,
+            ipc::get_journey,
             ipc::get_dashboard,
             ipc::get_settings,
             ipc::update_setting,

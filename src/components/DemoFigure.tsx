@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { ease, glow, useCanvas } from "../world/canvas";
 
-// Demo loops, drawn in code: a single teal line-figure on a 240 x 240 stage,
-// amber for what the movement is about. Keyed on Protocol.demo_asset.
-const TEAL = "#4fd1c5";
-const AMBER = "#f0b54f";
-const DIM = "#2a323b";
+// The guide: a figure of living light, drawn in code on a 240 x 240 stage so it can stand
+// inside any place in the valley. Amber marks what the movement is about.
+const TEAL = "#6fe3d6";
+const AMBER = "#ffc163";
+const CORE = "#effffc";
+const CORE_AMBER = "#fff3d8";
 
 type Pt = [number, number];
 type Pose = { head: Pt; lines: Pt[][] };
@@ -101,9 +102,6 @@ const DEMOS: Record<string, Demo> = {
   },
 };
 
-const ease = (x: number) => x * x * (3 - 2 * x);
-const pts = (l: Pt[]) => l.map((p) => p.join(",")).join(" ");
-
 function poseAt(demo: Demo, t: number): Pose {
   const n = demo.poses.length;
   const pos = ((t / demo.secs) % 1) * n;
@@ -118,130 +116,353 @@ function poseAt(demo: Demo, t: number): Pose {
   };
 }
 
-function useClock(): number {
-  const [t, setT] = useState(0);
-  const start = useRef(performance.now());
-  useEffect(() => {
-    let raf = 0;
-    const loop = (now: number) => {
-      setT((now - start.current) / 1000);
-      raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
-  }, []);
-  return t;
+type Ctx = CanvasRenderingContext2D;
+
+// A soft curve through the pose's points.
+function smooth(l: Pt[]): Pt[] {
+  if (l.length < 3) return l;
+  const out: Pt[] = [];
+  for (let i = 0; i < l.length - 1; i++) {
+    const p0 = l[Math.max(0, i - 1)];
+    const p1 = l[i];
+    const p2 = l[i + 1];
+    const p3 = l[Math.min(l.length - 1, i + 2)];
+    for (let k = 0; k < 8; k++) {
+      const u = k / 8;
+      const u2 = u * u;
+      const u3 = u2 * u;
+      const f = (a: number, b: number, c: number, e: number) =>
+        0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - e) * u2 + (3 * b - a - 3 * c + e) * u3);
+      out.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
+    }
+  }
+  out.push(l[l.length - 1]);
+  return out;
 }
 
-function Figure({ demo, t }: { demo: Demo; t: number }) {
-  const pose = poseAt(demo, t);
+function stroke(ctx: Ctx, c: Pt[]) {
+  ctx.beginPath();
+  c.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+  ctx.stroke();
+}
+
+// One limb: broad haze, then glow, then a bright tapered core.
+function limb(ctx: Ctx, l: Pt[], amber: boolean, w0: number, w1: number, alpha = 1) {
+  const c = smooth(l);
+  const color = amber ? AMBER : TEAL;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = color;
+  ctx.globalCompositeOperation = "lighter";
+  for (const [k, a] of [[3.4, 0.05], [2.3, 0.1], [1.5, 0.22]]) {
+    ctx.globalAlpha = a * alpha;
+    ctx.lineWidth = w0 * k;
+    stroke(ctx, c);
+  }
+  ctx.strokeStyle = amber ? CORE_AMBER : CORE;
+  ctx.globalAlpha = 0.95 * alpha;
+  for (let i = 0; i < c.length - 1; i++) {
+    const u = i / (c.length - 1);
+    ctx.lineWidth = (w0 + (w1 - w0) * u) * (1 + 0.22 * Math.sin(u * Math.PI));
+    ctx.beginPath();
+    ctx.moveTo(c[i][0], c[i][1]);
+    ctx.lineTo(c[i + 1][0], c[i + 1][1]);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+}
+
+function headOf(ctx: Ctx, p: Pt, r: number, alpha = 1) {
+  ctx.globalCompositeOperation = "lighter";
+  glow(ctx, TEAL, p[0], p[1], r * 3, 0.55 * alpha);
+  ctx.globalCompositeOperation = "source-over";
+  const g = ctx.createRadialGradient(p[0] - r * 0.3, p[1] - r * 0.35, r * 0.1, p[0], p[1], r);
+  g.addColorStop(0, "#ffffff");
+  g.addColorStop(0.55, CORE);
+  g.addColorStop(1, TEAL);
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(p[0], p[1], r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+function drawPose(ctx: Ctx, demo: Demo, pose: Pose, alpha = 1) {
   const amber = demo.amber ?? [];
-  return (
-    <>
-      {demo.props?.map((p, i) => (
-        <polyline key={i} points={pts(p)} fill="none" stroke={DIM} strokeWidth={4} strokeLinecap="round" />
-      ))}
-      {pose.lines.map((l, i) => (
-        <polyline key={i} points={pts(l)} fill="none" stroke={amber.includes(i) ? AMBER : TEAL}
-          strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
-      ))}
-      {pose.head[0] !== 0 && (
-        <circle cx={pose.head[0]} cy={pose.head[1]} r={demo.headR ?? 17} fill="none" stroke={TEAL} strokeWidth={5} />
-      )}
-    </>
-  );
+  const fingers = pose.head[0] === 0;
+  const width = (l: Pt[], thin: number) => {
+    if (fingers) return thin;
+    let len = 0;
+    for (let i = 1; i < l.length; i++) len += Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]);
+    return Math.max(6, Math.min(15, len / 11));
+  };
+  pose.lines.forEach((l, i) => {
+    if (!amber.includes(i)) { const w = width(l, i ? 5 : 8); limb(ctx, l, false, w, w * 0.55, alpha); }
+  });
+  if (pose.head[0] !== 0) headOf(ctx, pose.head, (demo.headR ?? 17) * 0.82, alpha);
+  pose.lines.forEach((l, i) => {
+    if (amber.includes(i)) { const w = width(l, 4.5); limb(ctx, l, true, w * 1.05, w * 0.6, alpha); }
+  });
+}
+
+// Sparks that run along the part that is working.
+function sparks(ctx: Ctx, demo: Demo, pose: Pose, t: number) {
+  ctx.globalCompositeOperation = "lighter";
+  (demo.amber ?? []).forEach((li, n) => {
+    const c = smooth(pose.lines[li]);
+    for (let i = 0; i < 3; i++) {
+      const k = (t * 0.45 + i / 3 + n * 0.17) % 1;
+      const p = c[Math.floor(k * (c.length - 1))];
+      glow(ctx, "#fff0c4", p[0], p[1], 8, Math.sin(k * Math.PI));
+    }
+  });
+  ctx.globalCompositeOperation = "source-over";
+}
+
+function floorOf(demo: Demo) {
+  for (const l of demo.props ?? []) if (l.length === 2 && l[0][1] === l[1][1] && l[0][1] > 200) return l[0][1];
+  return null;
+}
+
+function Figure(ctx: Ctx, demo: Demo, t: number) {
+  const floor = floorOf(demo);
+  if (floor !== null) {
+    // A pool of light on the ground, and the figure faintly mirrored in the stone.
+    ctx.save();
+    ctx.translate(120, floor);
+    ctx.scale(1, 0.14);
+    ctx.globalCompositeOperation = "lighter";
+    glow(ctx, TEAL, 0, 0, 120, 0.5);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(0, floor * 2);
+    ctx.scale(1, -1);
+    drawPose(ctx, demo, poseAt(demo, t), 0.14);
+    ctx.restore();
+  }
+  ctx.strokeStyle = "rgba(225,240,245,.34)";
+  ctx.lineWidth = 3.5;
+  ctx.lineCap = "round";
+  demo.props?.forEach((l) => {
+    if (l[0][1] === l[l.length - 1][1] && l[0][1] > 200) return;
+    stroke(ctx, l);
+  });
+  for (const k of [3, 2, 1]) drawPose(ctx, demo, poseAt(demo, t - k * 0.11), 0.1);
+  const pose = poseAt(demo, t);
+  drawPose(ctx, demo, pose);
+  sparks(ctx, demo, pose, t);
 }
 
 // ---- eyes --------------------------------------------------------------
-function Eye({ x, y, look, open = 1, scale = 1 }: { x: number; y: number; look: Pt; open?: number; scale?: number }) {
+function Eye(ctx: Ctx, x: number, y: number, look: Pt, open = 1, scale = 1, pupil = 1) {
   const w = 62 * scale;
-  const h = 34 * scale * open;
-  return (
-    <>
-      <path d={`M ${x - w} ${y} Q ${x} ${y - h * 2} ${x + w} ${y} Q ${x} ${y + h * 2} ${x - w} ${y} Z`}
-        fill="none" stroke={TEAL} strokeWidth={5} strokeLinejoin="round" />
-      {open > 0.25 && (
-        <circle cx={x + look[0] * 26 * scale} cy={y + look[1] * 14 * scale * open} r={15 * scale * Math.min(1, open + 0.1)} fill={TEAL} />
-      )}
-    </>
-  );
+  const h = 40 * scale * Math.max(0.03, open);
+  const almond = () => {
+    ctx.beginPath();
+    ctx.moveTo(x - w, y + 3 * scale);
+    ctx.bezierCurveTo(x - w * 0.5, y - h * 1.15, x + w * 0.45, y - h * 1.2, x + w, y);
+    ctx.bezierCurveTo(x + w * 0.5, y + h * 0.95, x - w * 0.45, y + h, x - w, y + 3 * scale);
+    ctx.closePath();
+  };
+  ctx.globalCompositeOperation = "lighter";
+  glow(ctx, TEAL, x, y, w * 1.7, 0.5);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.save();
+  almond();
+  ctx.clip();
+  const white = ctx.createRadialGradient(x, y, 2, x, y, w);
+  white.addColorStop(0, "#fbfdfd");
+  white.addColorStop(0.7, "#e4edf0");
+  white.addColorStop(1, "#a9bcc6");
+  ctx.fillStyle = white;
+  ctx.fillRect(x - w, y - w, w * 2, w * 2);
+  const ir = 27 * scale;
+  const ix = x + look[0] * 24 * scale;
+  const iy = y + look[1] * 12 * scale * open;
+  const iris = ctx.createRadialGradient(ix, iy, ir * 0.15, ix, iy, ir);
+  iris.addColorStop(0, "#f4c56c");
+  iris.addColorStop(0.35, "#4fd1c5");
+  iris.addColorStop(0.8, "#1c6f78");
+  iris.addColorStop(1, "#0b3840");
+  ctx.fillStyle = iris;
+  ctx.beginPath();
+  ctx.arc(ix, iy, ir, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(230,255,250,.28)";
+  ctx.lineWidth = 0.7;
+  for (let i = 0; i < 40; i++) {
+    const a = (i / 40) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(ix + Math.cos(a) * ir * 0.38, iy + Math.sin(a) * ir * 0.38);
+    ctx.lineTo(ix + Math.cos(a) * ir * (0.8 + (i % 3) * 0.07), iy + Math.sin(a) * ir * (0.8 + (i % 3) * 0.07));
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#04090c";
+  ctx.beginPath();
+  ctx.arc(ix, iy, ir * 0.36 * pupil, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,.9)";
+  ctx.beginPath();
+  ctx.ellipse(ix - ir * 0.3, iy - ir * 0.34, ir * 0.17, ir * 0.12, -0.5, 0, Math.PI * 2);
+  ctx.fill();
+  const lid = ctx.createLinearGradient(0, y - h, 0, y - h * 0.15);
+  lid.addColorStop(0, "rgba(10,25,32,.65)");
+  lid.addColorStop(1, "rgba(10,25,32,0)");
+  ctx.fillStyle = lid;
+  ctx.fillRect(x - w, y - h * 1.3, w * 2, h * 1.3);
+  ctx.restore();
+  ctx.strokeStyle = "#0d2028";
+  ctx.lineWidth = 3 * scale;
+  almond();
+  ctx.stroke();
+  ctx.lineWidth = 1.6 * scale;
+  ctx.lineCap = "round";
+  for (let i = 0; i < 11; i++) {
+    const u = i / 10;
+    const lx = x - w * 0.82 + u * w * 1.68;
+    const ly = y - Math.sin(u * Math.PI) * h * 0.93 - 1;
+    const tilt = (u - 0.5) * 0.7;
+    ctx.beginPath();
+    ctx.moveTo(lx, ly);
+    ctx.lineTo(lx + Math.sin(tilt) * 11 * scale, ly - Math.cos(tilt) * 11 * scale * Math.max(0.35, open));
+    ctx.stroke();
+  }
 }
 
-function Scene202020({ t }: { t: number }) {
-  const out = ease(Math.min(1, ((t % 8) / 2)));
-  return (
-    <>
-      <line x1="70" y1="120" x2="222" y2="120" stroke={DIM} strokeWidth={3} strokeDasharray="4 8" />
-      <circle cx="222" cy="120" r={4 + 2 * Math.sin(t * 2)} fill={AMBER} />
-      <Eye x={70} y={120} look={[out, 0]} scale={0.8} />
-    </>
-  );
+function Scene202020(ctx: Ctx, t: number) {
+  // Look far (the pupil opens and the eye relaxes), then a light travels out to the far peak.
+  const p = t % 8;
+  const out = ease(Math.min(1, p / 2));
+  const y = 138;
+  ctx.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 26; i++) {
+    const k = (i / 26 + t * 0.09) % 1;
+    glow(ctx, "#fff1c9", 84 + k * 140 * out, y - k * 96 * out, 5 * (1 - k * 0.7), (1 - k) * 0.8 * out);
+  }
+  glow(ctx, AMBER, 224, 42, 16 + 3 * Math.sin(t * 2), out);
+  ctx.globalCompositeOperation = "source-over";
+  Eye(ctx, 78, y, [0.55 * out, -0.25 * out], 1, 0.9, 1 + 0.4 * out);
 }
 
-function SceneFigure8({ t }: { t: number }) {
+function SceneFigure8(ctx: Ctx, t: number) {
   const a = t * 0.9;
-  const [lx, ly]: Pt = [Math.sin(a), Math.sin(a * 2)];
-  const curve = Array.from({ length: 80 }, (_, i) => {
-    const u = (i / 79) * Math.PI * 2;
-    return [120 + 92 * Math.sin(u), 66 + 38 * Math.sin(u * 2)] as Pt;
-  });
-  return (
-    <>
-      <polyline points={pts(curve)} fill="none" stroke={DIM} strokeWidth={3} />
-      <circle cx={120 + 92 * lx} cy={66 + 38 * ly} r={7} fill={AMBER} />
-      <Eye x={120} y={172} look={[lx, ly]} scale={0.85} />
-    </>
-  );
+  const at = (v: number): Pt => [120 + 96 * Math.sin(v), 62 + 36 * Math.sin(v * 2)];
+  ctx.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 44; i++) {
+    const p = at(a - i * 0.07);
+    glow(ctx, i < 3 ? "#fff1c9" : AMBER, p[0], p[1], 11 - i * 0.18, (1 - i / 44) * 0.8);
+  }
+  ctx.globalCompositeOperation = "source-over";
+  Eye(ctx, 120, 170, [Math.sin(a), Math.sin(a * 2)], 1, 0.95);
 }
 
-function SceneBlink({ t }: { t: number }) {
+function SceneBlink(ctx: Ctx, t: number) {
   const p = t % 2.4;
   const open = p < 0.5 ? 1 - Math.sin((p / 0.5) * Math.PI) : 1;
-  return <Eye x={120} y={120} look={[0, 0]} open={Math.max(0.04, open)} scale={1.3} />;
+  if (p < 1.6) {
+    // Each blink spreads a cool ring of moisture across the eye.
+    const k = p / 1.6;
+    ctx.strokeStyle = `rgba(170,240,235,${0.6 * (1 - k)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(120, 120, 60 + k * 58, 36 + k * 60, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  Eye(ctx, 120, 120, [Math.sin(t * 0.3) * 0.1, 0], Math.max(0.04, open), 1.4);
 }
 
-function ScenePalming({ t }: { t: number }) {
-  const glow = 0.25 + 0.15 * Math.sin(t * 0.9);
-  return (
-    <>
-      <circle cx="120" cy="120" r="92" fill={AMBER} opacity={glow * 0.35} />
-      <path d="M 66 124 Q 120 150 174 124" fill="none" stroke={TEAL} strokeWidth={5} strokeLinecap="round" />
-      <path d="M 40 136 Q 44 62 120 60 Q 196 62 200 136" fill="none" stroke={AMBER} strokeWidth={5} strokeLinecap="round" />
-      <path d="M 40 136 Q 60 176 92 182" fill="none" stroke={AMBER} strokeWidth={5} strokeLinecap="round" />
-      <path d="M 200 136 Q 180 176 148 182" fill="none" stroke={AMBER} strokeWidth={5} strokeLinecap="round" />
-    </>
-  );
+function ScenePalming(ctx: Ctx, t: number) {
+  const warm = 0.55 + 0.25 * Math.sin(t * 0.9);
+  ctx.globalCompositeOperation = "lighter";
+  glow(ctx, "#ff9a3d", 120, 122, 112 + 6 * Math.sin(t * 0.9), warm * 0.8);
+  ctx.globalCompositeOperation = "source-over";
+  const face = ctx.createRadialGradient(120, 96, 8, 120, 112, 74);
+  face.addColorStop(0, "rgba(239,255,252,.92)");
+  face.addColorStop(0.75, "rgba(111,227,214,.7)");
+  face.addColorStop(1, "rgba(111,227,214,.12)");
+  ctx.fillStyle = face;
+  ctx.beginPath();
+  ctx.ellipse(120, 112, 54, 70, 0, 0, Math.PI * 2);
+  ctx.fill();
+  for (const s of [-1, 1]) {
+    limb(ctx, [[120 + s * 34, 124], [120 + s * 66, 176], [120 + s * 76, 236]], true, 13, 15);
+    ctx.save();
+    ctx.translate(120 + s * 30, 104);
+    ctx.rotate(s * -0.32);
+    const palm = ctx.createRadialGradient(0, 2, 2, 0, 0, 34);
+    palm.addColorStop(0, "#fff3d8");
+    palm.addColorStop(1, "#f0a94a");
+    ctx.fillStyle = palm;
+    ctx.beginPath();
+    ctx.ellipse(0, 4, 26, 21, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    for (let f = 0; f < 4; f++) {
+      const x0 = 120 + s * (16 + f * 11);
+      limb(ctx, [[x0, 92], [x0 - s * (10 - f * 2), 72 - f], [x0 - s * (17 - f * 4), 56 + f * 4]], true, 7, 4.5);
+    }
+  }
+  ctx.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 8; i++) {
+    const k = (t * 0.12 + i / 8) % 1;
+    glow(ctx, "#ffe2a8", 120 + Math.sin(i * 2.4) * 64 * k, 150 - k * 80, 4, Math.sin(k * Math.PI));
+  }
+  ctx.globalCompositeOperation = "source-over";
 }
 
-function SceneCandle({ t }: { t: number }) {
+function SceneCandle(ctx: Ctx, t: number) {
   const f = Math.sin(t * 7) * 0.5 + Math.sin(t * 11.3) * 0.3 + Math.sin(t * 3.1) * 0.2;
-  const tip = 56 + f * 6;
+  const tip = 44 + f * 6;
   const sway = Math.sin(t * 2.3) * 3 + f * 2;
-  return (
-    <>
-      <circle cx="120" cy="92" r={58 + f * 4} fill={AMBER} opacity={0.08} />
-      <path d={`M ${120 + sway} ${tip} C ${146} 92 ${140} 124 120 126 C 100 124 94 92 ${120 + sway} ${tip} Z`} fill={AMBER} opacity={0.92} />
-      <path d={`M ${120 + sway / 2} 92 C 130 106 128 122 120 124 C 112 122 110 106 ${120 + sway / 2} 92 Z`} fill="#fff4d6" />
-      <line x1="120" y1="124" x2="120" y2="140" stroke={DIM} strokeWidth={3} />
-      <rect x="98" y="140" width="44" height="84" rx="4" fill="none" stroke={TEAL} strokeWidth={5} />
-    </>
-  );
+  ctx.globalCompositeOperation = "lighter";
+  glow(ctx, "#ff9a3d", 120, 92, 108 + f * 6, 0.85);
+  glow(ctx, "#ffd27a", 120, 98, 48 + f * 3, 0.9);
+  ctx.globalCompositeOperation = "source-over";
+  const wax = ctx.createLinearGradient(96, 0, 144, 0);
+  wax.addColorStop(0, "#6b4a2b");
+  wax.addColorStop(0.45, "#f2d7a8");
+  wax.addColorStop(1, "#6b4a2b");
+  ctx.fillStyle = wax;
+  ctx.beginPath();
+  ctx.roundRect(98, 142, 44, 84, 5);
+  ctx.fill();
+  ctx.strokeStyle = "#20140c";
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(120, 142);
+  ctx.lineTo(120 + sway * 0.1, 126);
+  ctx.stroke();
+  const flame = ctx.createRadialGradient(120, 112, 2, 120, 98, 42);
+  flame.addColorStop(0, "#ffffff");
+  flame.addColorStop(0.3, "#fff0b5");
+  flame.addColorStop(0.65, "#ffb545");
+  flame.addColorStop(1, "#f9742a");
+  ctx.fillStyle = flame;
+  ctx.beginPath();
+  ctx.moveTo(120 + sway, tip);
+  ctx.bezierCurveTo(146, 86, 142, 126, 120, 130);
+  ctx.bezierCurveTo(98, 126, 94, 86, 120 + sway, tip);
+  ctx.fill();
 }
 
-function SceneAmbient({ t }: { t: number }) {
-  return (
-    <>
-      {[0, 1, 2].map((i) => {
-        const k = ((t / 14 + i / 3) % 1);
-        return <circle key={i} cx="120" cy="120" r={22 + k * 92} fill="none" stroke={TEAL}
-          strokeWidth={3} opacity={Math.sin(k * Math.PI) * 0.75} />;
-      })}
-      <circle cx="120" cy="120" r={14 + 3 * Math.sin(t * 0.55)} fill={AMBER} opacity={0.85} />
-    </>
-  );
+function SceneAmbient(ctx: Ctx, t: number) {
+  for (let i = 0; i < 4; i++) {
+    const k = (t / 14 + i / 4) % 1;
+    ctx.strokeStyle = `rgba(190,240,235,${Math.sin(k * Math.PI) * 0.55})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(120, 150, 20 + k * 104, 8 + k * 38, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.globalCompositeOperation = "lighter";
+  glow(ctx, AMBER, 120, 120, 62 + 7 * Math.sin(t * 0.55), 0.85);
+  glow(ctx, "#fff5da", 120, 120, 24 + 3 * Math.sin(t * 0.55), 1);
+  ctx.globalCompositeOperation = "source-over";
 }
 
-const SCENES: Record<string, (p: { t: number }) => JSX.Element> = {
+const SCENES: Record<string, (ctx: Ctx, t: number) => void> = {
   eye_202020: Scene202020,
   eye_figure8: SceneFigure8,
   eye_blink: SceneBlink,
@@ -252,13 +473,19 @@ const SCENES: Record<string, (p: { t: number }) => JSX.Element> = {
 
 export const DEMO_NAMES = [...Object.keys(SCENES), ...Object.keys(DEMOS)];
 
-export default function DemoFigure({ name }: { name: string }) {
-  const t = useClock();
-  const Scene = SCENES[name];
-  const demo = DEMOS[name];
-  return (
-    <svg viewBox="0 0 240 240" className="w-full h-full" role="img" aria-label={`${name} demonstration`}>
-      {Scene ? <Scene t={t} /> : demo ? <Figure demo={demo} t={t} /> : <SceneAmbient t={t} />}
-    </svg>
-  );
+export default function DemoFigure({ name, paused = false }: { name: string; paused?: boolean }) {
+  const ref = useCanvas((ctx, clock, w, h) => {
+    const t = paused ? 2.2 : clock + 16; // past zero, so the motion trail always has a past
+    const u = Math.min(w, h) / 240;
+    ctx.save();
+    ctx.translate((w - 240 * u) / 2, (h - 240 * u) / 2);
+    ctx.scale(u, u);
+    const Scene = SCENES[name];
+    const demo = DEMOS[name];
+    if (Scene) Scene(ctx, t);
+    else if (demo) Figure(ctx, demo, t);
+    else SceneAmbient(ctx, t);
+    ctx.restore();
+  }, { paused, fps: 30 });
+  return <canvas ref={ref} className="w-full h-full" role="img" aria-label={`${name} demonstration`} />;
 }

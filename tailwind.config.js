@@ -17,7 +17,10 @@ export default {
           dim: "#7a838d",
         },
       },
-      fontFamily: { sans: ["Inter", "system-ui", "sans-serif"] },
+      fontFamily: {
+        sans: ["Manrope Variable", "system-ui", "sans-serif"],
+        display: ["Aura Digits", "Marcellus", "Georgia", "serif"],
+      },
       animation: { "pulse-slow": "pulse 4s ease-in-out infinite" },
     },
   },

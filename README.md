@@ -8,12 +8,17 @@ It is for people who sit at a PC for long creative sessions.
 
 Every break is spoken: 35 guided voice sessions and prompts, four chimes and eight background tracks ship inside the app, and every movement has an animated demo. It never uses a camera.
 
+The whole app is one living valley. Aura, a small water spirit, guides you. Each kind of break happens in its own place: the Far Ridge for eyes, the Lotus Lake for breath, the Cedar Terrace for movement and the Lamp Sanctum for meditation. Every break you finish lights a lantern over the valley, and nothing is ever taken away for a break you miss.
+
 ![The dashboard](screenshots/02-dashboard.png)
 
-*Screenshots are from a build running on empty temporary data.*
+*Screenshots are from a build running on temporary test data.*
 
 ## Features
 
+- **The valley:** the dashboard is a map of four locations, and clicking one opens its sessions. The valley follows the time of day, from morning to dusk to night.
+- **Lanterns and levels:** every break taken or logged lights a lantern, from First Light up to Keeper of the Valley.
+- **Living guides:** movements are drawn as a body of light, breathing as a lotus that opens and closes on the water, all animated live in code. **Settings, Motion** turns on calmer animation, and the app also follows the Windows setting.
 - **Tray ring** showing the time to your next break, with a menu to open the dashboard, start a break, snooze 5 minutes, log a break, pause or quit.
 - **Escalation:** a chime and a spoken line first, then a floating card, then a full-screen guided session if you ignore it. Gentle coaching stops at the card.
 - **Flow guard:** non-urgent breaks wait while you work full-screen in a creative application. Eye and lower-back breaks are not delayed.
@@ -45,9 +50,9 @@ No prebuilt installer is published yet, so build from source.
    ```
 
    `fetch_redist.ps1` downloads the Microsoft WebView2 and Visual C++ redistributables (about 240 MB) into `installer\redist\`. They are too large for this repository and are not committed. The script checks their size and Microsoft signature. See [installer/PREREQUISITES.txt](installer/PREREQUISITES.txt).
-4. Run `dist\AuraBreak_Setup_v1.0.0_offline.exe`.
+4. Run `dist\AuraBreak_Setup_v1.1.0_offline.exe`.
 
-**Portable instead:** after building, run `.\make_portable.ps1`. It creates `dist\AuraBreak_Portable_v1.0.0.zip`. Unzip it anywhere and double-click `Start AURA BREAK.bat`. Data stays in the folder's `data` subfolder.
+**Portable instead:** after building, run `.\make_portable.ps1`. It creates `dist\AuraBreak_Portable_v1.1.0.zip`. Unzip it anywhere and double-click `Start AURA BREAK.bat`. Data stays in the folder's `data` subfolder.
 
 **Development run:** `pnpm tauri dev`.
 
@@ -69,6 +74,7 @@ Windows Settings, **Apps**, **AURA BREAK**, **Uninstall**. The uninstaller offer
 - **Defaults suit late working hours:** work 11:00 to 03:00, wind-down from 01:30, firm coaching, and meal and yoga times in the migration. Work and wind-down times are editable, and meals and yoga move within their windows, under Settings.
 - **Location is approximate.** It comes from the PC's time zone, with no setting to change it, so sunset times are rough.
 - **The optional input lock needs administrator rights.** Windows ignores it when the app runs normally, so it then does nothing.
+- **Memory:** the app and its WebView2 use about 250 MB of private memory (about 410 MB working set) in the tray, and about 1.5% of one CPU core. With the valley open it uses about 30% of one core. Measured on one PC.
 - **Tests:** 13 unit tests, one of which decodes every shipped audio file. [QA_CHECKLIST.md](QA_CHECKLIST.md) is the manual checklist.
 - The installer is not code-signed, so SmartScreen warns on first run.
 
@@ -76,7 +82,7 @@ More detail is in [docs/USER_GUIDE.md](docs/USER_GUIDE.md), [docs/ARCHITECTURE.m
 
 ## Built with
 
-Tauri 2, WebView2, React, Tailwind CSS, Framer Motion, Radix UI, SQLite (`rusqlite`) and `rodio`. The voice and most sounds were produced with ElevenLabs before the build and ship as plain audio files, so the app itself stays offline. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Tauri 2, WebView2, React, Tailwind CSS, Framer Motion, Radix UI, SQLite (`rusqlite`) and `rodio`. Type is Marcellus and Manrope. The voice and most sounds were produced with ElevenLabs, and the eight location pictures with Nano Banana 2.1, before the build. They ship as plain files, so the app itself stays offline. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Screenshots
 

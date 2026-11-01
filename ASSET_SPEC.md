@@ -35,4 +35,8 @@ Cues sit at −18 LUFS and backgrounds at −20 LUFS. The peak ceiling is −1 d
 
 ## Demos
 
-Demos are drawn in code, in `src/components/DemoFigure.tsx`: a teal (`#4fd1c5`) line figure with amber (`#f0b54f`) on the part that matters, moved between pose keyframes. They need no files. Breathing sessions use the pacer ring instead.
+Demos are drawn live on canvas, in `src/components/DemoFigure.tsx`: a teal (`#4fd1c5`) body of light with amber (`#f0b54f`) on the part that matters, moved between pose keyframes. They need no files. Breathing sessions use the lotus in `src/components/BreathingPacer.tsx`.
+
+## Location pictures
+
+Eight 2400 x 1340 JPEGs at quality 88 in `src/assets/world/`, 3.7 MB in all: valley (morning, dusk, night), ridge, lake, terrace, sanctum and study. They were produced with Nano Banana 2.1 at 2K before the build. They are mapped by `src/world/plates.ts`.

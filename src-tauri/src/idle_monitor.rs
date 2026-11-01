@@ -13,7 +13,7 @@ pub fn start(app: AppHandle) {
         let mut away_for: Option<u64> = None;
         loop {
             std::thread::sleep(Duration::from_secs(5));
-            let idle = idle_seconds();
+            let idle = if std::env::var_os("AURABREAK_TEST_AWAKE").is_some() { 0 } else { idle_seconds() };
             let state = app.state::<AppState>();
 
             if idle >= AWAY_THRESHOLD_S {
