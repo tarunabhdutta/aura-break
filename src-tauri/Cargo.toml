@@ -1,6 +1,6 @@
 [package]
 name = "aura-break"
-version = "0.1.0"
+version = "1.0.0"
 description = "AURA BREAK — offline desktop wellness assistant"
 authors = ["Tarunabh Dutta"]
 license = "LicenseRef-Proprietary"
@@ -47,8 +47,6 @@ nvml-wrapper = { version = "0.10", optional = true }
 [features]
 default = ["render-gpu"]
 render-gpu = ["dep:nvml-wrapper"]
-# Webcam blink/posture CV — compiled in, runtime opt-in, default OFF.
-vision = []
 
 [profile.release]
 opt-level = "s"

@@ -39,7 +39,7 @@ WebView2 download page). make_portable.ps1 copies it if present.
 BUILD
 -----
     .\build_installer.ps1                  (unsigned)
-    .\build_installer.ps1 -Version 0.1.0   (explicit version)
+    .\build_installer.ps1 -Version 1.0.0   (explicit version)
 
 Signed build: set AURABREAK_CERT_PATH and AURABREAK_CERT_PASSWORD first.
 

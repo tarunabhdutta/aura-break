@@ -1,7 +1,7 @@
-// Strain Index — the non-webcam fatigue backbone.
+// Strain Index — the fatigue backbone.
 // Learns a per-signal 7-day baseline, then scores DEVIATION from it.
 // A sustained drop in keystroke/click rate + rising backspace ratio +
-// slowing cursor => high strain, with zero webcam involvement.
+// slowing cursor => high strain.
 use crate::input_dynamics::RawInputWindow;
 use std::collections::VecDeque;
 
@@ -16,8 +16,6 @@ pub struct StrainSample {
     pub path_overshoot: f64,
     pub active_app: Option<String>,
     pub app_switches: i64,
-    pub blink_rate: Option<f64>,
-    pub posture_score: Option<f64>,
 }
 
 #[derive(Default, Clone)]
@@ -108,9 +106,30 @@ impl StrainEngine {
             path_overshoot: raw.path_overshoot,
             active_app,
             app_switches: switches,
-            blink_rate: None,
-            posture_score: None,
         }
+    }
+
+    /// The learned baseline as (signal, value) rows for the database.
+    pub fn baseline_rows(&self) -> Vec<(&'static str, f64, u32)> {
+        let b = &self.baseline;
+        vec![
+            ("keystroke_rate", b.keystroke_rate, b.samples),
+            ("click_rate", b.click_rate, b.samples),
+            ("cursor_velocity", b.cursor_velocity, b.samples),
+            ("backspace_ratio", b.backspace_ratio, b.samples),
+        ]
+    }
+
+    pub fn restore_baseline(&mut self, signal: &str, value: f64, samples: u32) {
+        let b = &mut self.baseline;
+        match signal {
+            "keystroke_rate" => b.keystroke_rate = value,
+            "click_rate" => b.click_rate = value,
+            "cursor_velocity" => b.cursor_velocity = value,
+            "backspace_ratio" => b.backspace_ratio = value,
+            _ => return,
+        }
+        b.samples = samples;
     }
 
     pub fn current(&self) -> f64 {

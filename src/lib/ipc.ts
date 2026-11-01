@@ -61,13 +61,21 @@ export interface Dashboard {
 // ---- command wrappers ----------------------------------------------
 export const api = {
   getEngineState: () => invoke<EngineSnapshot>("get_engine_state"),
-  startBreakNow: (break_type?: string) =>
-    invoke("start_break_now", { breakType: break_type }),
-  snoozeBreak: (minutes: number) => invoke("snooze_break", { minutes }),
+  startBreakNow: (break_type?: string, protocol_id?: string, break_id?: number) =>
+    invoke("start_break_now", { breakType: break_type, protocolId: protocol_id, breakId: break_id }),
+  snoozeBreak: (break_id: number, minutes: number) =>
+    invoke<{ ok: boolean }>("snooze_break", { breakId: break_id, minutes }),
   skipBreak: (break_id: number, reason: string) =>
     invoke("skip_break", { breakId: break_id, reason }),
-  completeBreak: (break_id: number, break_type: string, duration_s: number, helpful?: number) =>
-    invoke("complete_break", { breakId: break_id, breakType: break_type, durationS: duration_s, helpful }),
+  completeBreak: (break_id: number, duration_s: number, helpful?: number) =>
+    invoke("complete_break", { breakId: break_id, durationS: duration_s, helpful }),
+  startSessionAudio: (protocol_id: string) => invoke("start_session_audio", { protocolId: protocol_id }),
+  stopSessionAudio: () => invoke("stop_session_audio"),
+  finishSessionAudio: () => invoke("finish_session_audio"),
+  playWord: (word: string) => invoke("play_word", { word }),
+  previewAmbient: (name: string | null) => invoke("preview_ambient", { name }),
+  anchorDone: (kind: string) => invoke("anchor_done", { kind }),
+  closeAnchor: () => invoke("close_anchor"),
   logManualBreak: (label: string, start?: string, end?: string) =>
     invoke("log_manual_break", { label, start, end }),
   logHydration: (glasses: number) => invoke<{ total_today: number }>("log_hydration", { glasses }),
@@ -84,7 +92,6 @@ export const api = {
       "update_routine_anchor", { id, newStartMin: new_start_min }),
   confirmYogaClass: () => invoke("confirm_yoga_class"),
   getContentPack: () => invoke<Protocol[]>("get_content_pack"),
-  enableWebcam: (consent: boolean) => invoke("enable_webcam", { consent }),
   recalibrateStrain: () => invoke("recalibrate_strain"),
   exportData: (format: "csv" | "md") => invoke<{ path: string }>("export_data", { format }),
   pauseApp: () => invoke("pause_app"),

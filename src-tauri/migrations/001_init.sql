@@ -6,7 +6,7 @@ CREATE TABLE schema_meta (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
-INSERT INTO schema_meta(key,value) VALUES ('schema_version','1'),('app_version','0.1.0');
+INSERT INTO schema_meta(key,value) VALUES ('schema_version','1'),('app_version','1.0.0');
 
 CREATE TABLE settings (
     key        TEXT PRIMARY KEY,
@@ -14,8 +14,8 @@ CREATE TABLE settings (
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 INSERT INTO settings(key,value) VALUES
-    ('cycle_mode','52_17'), ('intensity','firm'), ('voice','en_female'),
-    ('tier1_input','on'), ('tier2_webcam','off'), ('lockout_enabled','false'),
+    ('cycle_mode','52_17'), ('intensity','firm'),
+    ('tier1_input','on'), ('lockout_enabled','false'),
     ('work_start','11:00'), ('work_end','03:00'),
     ('wind_down_start','01:30'), ('wind_down_target','03:00'),
     ('wind_down_ramp_min_per_week','5'), ('warm_screen_auto','on'),
@@ -103,9 +103,7 @@ CREATE TABLE strain_samples (
     cursor_velocity REAL,
     path_overshoot  REAL,
     active_app      TEXT,
-    app_switches    INTEGER,
-    blink_rate      REAL,
-    posture_score   REAL
+    app_switches    INTEGER
 );
 CREATE INDEX idx_strain_ts ON strain_samples(ts);
 

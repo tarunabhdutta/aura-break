@@ -7,11 +7,16 @@ export default function Dashboard() {
   const [data, setData] = useState<DashData | null>(null);
   const [range, setRange] = useState<"day" | "week">("day");
   const [hydration, setHydration] = useState(0);
+  const [warmScreen, setWarmScreen] = useState(false);
 
   useEffect(() => {
     api.getEngineState().then(setEngine).catch(() => {});
     const un = on<EngineSnapshot>("engine://tick", setEngine);
     return () => { un.then((u) => u()); };
+  }, []);
+
+  useEffect(() => {
+    api.getSettings().then((s) => setWarmScreen(s.warm_screen_auto !== "off"));
   }, []);
 
   useEffect(() => {
@@ -36,6 +41,8 @@ export default function Dashboard() {
               {r}
             </button>
           ))}
+          <button onClick={() => (window.location.hash = "#/library")}
+            className="px-3 py-1 rounded border border-hud-edge">Sessions</button>
           <button onClick={() => (window.location.hash = "#/settings")}
             className="px-3 py-1 rounded border border-hud-edge">Settings</button>
         </nav>
@@ -57,6 +64,12 @@ export default function Dashboard() {
         <button onClick={() => api.startBreakNow("short")}
           className="ml-auto px-4 py-2 rounded bg-hud-teal text-hud-bg">Start break now</button>
       </section>
+
+      {warmScreen && engine && ["Evening", "Night", "WindDown"].includes(engine.day_phase) && (
+        <p className="mt-3 text-sm text-hud-amber">
+          The sun is down. Turn on Night light in Windows to warm your screen.
+        </p>
+      )}
 
       {/* Trackers */}
       <section className="mt-6 grid grid-cols-3 gap-4">
@@ -99,6 +112,7 @@ export default function Dashboard() {
       <footer className="mt-8 flex gap-3 text-sm">
         <button onClick={() => api.exportData("csv")} className="text-hud-teal">Export CSV</button>
         <button onClick={() => api.exportData("md")} className="text-hud-teal">Export Markdown</button>
+        <button onClick={() => (window.location.hash = "#/log-break")} className="text-hud-teal">Log a break</button>
       </footer>
     </div>
   );

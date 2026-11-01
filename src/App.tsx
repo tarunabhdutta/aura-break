@@ -4,6 +4,9 @@ import BreakScreen from "./screens/BreakScreen";
 import Hud from "./screens/Hud";
 import Onboarding from "./screens/Onboarding";
 import Settings from "./screens/Settings";
+import Library from "./screens/Library";
+import LogBreak from "./screens/LogBreak";
+import DemoSheet from "./screens/DemoSheet";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, on } from "./lib/ipc";
 
@@ -43,6 +46,9 @@ export default function App() {
   if (path === "/hud") return <Hud query={query} />;
   if (path === "/onboarding") return <Onboarding />;
   if (path === "/settings") return <Settings />;
+  if (path === "/library") return <Library />;
+  if (path === "/log-break") return <LogBreak />;
+  if (import.meta.env.DEV && path === "/demo-sheet") return <DemoSheet />;
   return <Dashboard />;
 }
 

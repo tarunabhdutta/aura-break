@@ -4,7 +4,7 @@
 - **Shell:** Tauri 2 (Rust core + WebView2).
 - **Frontend:** React 18 + TypeScript + Tailwind + Framer Motion + Radix UI.
 - **DB:** SQLite via `rusqlite` (statically linked, `bundled` feature).
-- **Audio:** `rodio`. **TTS:** Piper, to be added under `src-tauri/assets/tts/` (not in this repository). **CV:** a stub behind the `vision` feature; MediaPipe is not integrated.
+- **Audio:** `rodio`, playing pre-rendered files. There is no camera sensing.
 - **Installer:** NSIS.
 
 ## Layout
@@ -12,9 +12,9 @@
 src/                React app (screens/, components/, lib/ipc.ts)
 src-tauri/src/       Rust core — one file per subsystem (see lib.rs)
 src-tauri/migrations/ SQLite schema
-src-tauri/assets/    media: vo/ scripts here; demo/, ambient/, cues/, tts/ to be produced
+src-tauri/assets/    audio: vo/, cues/, ambient/
 installer/           NSIS script; redists fetched by scripts/fetch_redist.ps1
-scripts/             manifest + offline-validation
+scripts/             audio mastering, manifest, offline-validation
 ```
 
 ## Build & run (dev)
@@ -44,14 +44,15 @@ dependency must be rejected.
        duration_s: 120, lumbar_safe: true,          // <-- set honestly
        contraindication: "…", mechanism: "… (cite the physiology)",
        allowed_hours: (0, 24),
-       vo_asset: "vo/move_newpose.wav", demo_asset: "demo/move_newpose.apng" },
+       vo_asset: "vo/move_newpose.ogg", demo_asset: "move_newpose" },
    ```
    - `lumbar_safe: false` excludes it for users with a back limitation.
-2. **Add the demo** — a looping vector silhouette APNG at
-   `src-tauri/assets/demo/move_newpose.apng`.
-3. **Add the voice-over** — write the script, render it to
-   `src-tauri/assets/vo/move_newpose.wav` (see TTS below), normalize to
-   −16 LUFS.
+2. **Add the demo** — add pose keyframes under the `demo_asset` name in
+   `src/components/DemoFigure.tsx`. Check it on the `#/demo-sheet` page in
+   `pnpm tauri dev`.
+3. **Add the voice-over** — add a block to `assets/vo/vo_scripts.txt`, record its
+   lines as master mp3s, and run `python scripts/build_audio.py <masters folder>`
+   (see ASSET_SPEC.md).
 4. (Optional) reference the id in `content::select` if it should be
    auto-chosen for a specific context.
 5. Rebuild — `generate_manifest.ps1` will pick up the new assets.
@@ -62,29 +63,16 @@ dependency must be rejected.
 2. **Add its pacer pattern** in `src/components/BreathingPacer.tsx` —
    extend the `PATTERNS` map with the inhale/hold/exhale seconds:
    ```ts
-   "breath.newone": [
-     { label: "Inhale", secs: 5, color: "#4fd1c5" },
-     { label: "Exhale", secs: 5, color: "#2a4a6b" },
-   ],
+   "breath.newone": [inhale(5), exhale(5)],
    ```
 3. Mind the time window: stimulating breaths (like Kapalabhati) must keep
    `allowed_hours` ending by 20 so the engine never offers them at night.
 4. Add VO + rebuild.
 
-## How to add a new TTS VOICE
-
-1. Obtain a Piper voice model (`.onnx` + `.onnx.json`) — MIT/PD licensed.
-2. Drop it in `src-tauri/assets/tts/voices/<name>.onnx`.
-3. Update `tts_engine.rs` `piper_paths()` to resolve the new voice, or
-   make it read the `voice` setting key and map names → files.
-4. Pre-render the fixed break scripts to WAV at build time with that voice
-   (a build step calling `piper.exe`), so playback stays zero-latency.
-5. Add the voice to the onboarding/settings voice picker in React.
-6. Update `THIRD_PARTY_NOTICES.md` with the voice's attribution.
-
 ## Adding an ambient track
-Drop a seamless-looping `.ogg` in `src-tauri/assets/ambient/`, normalize to
-−16 LUFS, and add its id to the ambient picker in `Settings.tsx`.
+Add a master to `build_audio.py`, or drop a seamless-looping `.ogg` in
+`src-tauri/assets/ambient/` at −20 LUFS, and add its id to the ambient picker
+in `Settings.tsx`.
 `audio_player::set_ambient` handles looping playback.
 
 ---
@@ -94,7 +82,7 @@ Drop a seamless-looping `.ogg` in `src-tauri/assets/ambient/`, normalize to
   7-day baseline*, not absolute values. Don't hard-code thresholds against
   raw keystroke rates.
 - **Critical vs normal breaks** (`break_engine.rs`): `critical_reason`
-  ("eye"/"lumbar") bypasses Flow Guard and enters at Tier 2. Keep that.
+  ("eye"/"lumbar") bypasses Flow Guard. Keep that.
 - **Routine anchors** are editable but mandatory — never let an edit escape
   `clamp_anchor_time`, and never make a `mandatory` row deletable.
 - The **1 Hz tick** in `scheduler.rs` is the single source of time. Add new

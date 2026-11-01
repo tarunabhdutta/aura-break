@@ -4,8 +4,6 @@ AURA BREAK is a break coach that sits in the Windows tray. Everything stays on y
 
 The breaks, wellness and yoga content is educational, not medical advice. For any back, eye or health concern, consult a qualified professional.
 
-This version has no audio or pose animations yet, so breaks are shown on screen in silence.
-
 ## First run
 
 A setup of seven short cards appears the first time.
@@ -15,17 +13,17 @@ A setup of seven short cards appears the first time.
 3. **Your body.** Tick anything to protect: lower back or slip disc, knee, wrist, neck. Lower-back mode replaces loaded forward bends with a standing back-extension.
 4. **What matters most.** An explanation of priorities.
 5. **Coaching style.** Choose gentle, firm or drill-sergeant.
-6. **How it senses fatigue.** Keyboard and mouse timing and counts only, never what you type. The webcam stays off.
-7. **You're set.** The default cycle is 52 minutes of focus and 17 minutes of break.
+6. **How it senses fatigue.** Keyboard and mouse timing and counts only, never what you type. It never uses a camera.
+7. **You're set.** A break comes after 52 minutes of focus, with a short eye break every 20.
 
 ## The tray icon
 
-The ring near the clock shows the time to your next break. Right-click it for:
+The ring near the clock shows the time to your next break. Click it to open the dashboard. Right-click it for:
 
 - **Open dashboard**
 - **Start break now**
 - **Snooze 5 min**
-- **Log a break...** opens the dashboard (a log form is not built yet)
+- **Log a break...** opens a short form for a break you took away from the app
 - **Pause AURA BREAK**
 - **Quit**
 
@@ -33,9 +31,9 @@ Closing the main window keeps the app running. Use **Quit** to stop it.
 
 ## How breaks reach you
 
-1. A soft cue first.
-2. A small floating card if you carry on. Click the cross to skip it.
-3. A full-screen guided session if you keep ignoring it.
+1. A chime and a spoken line first.
+2. A small floating card if you carry on. **Start now** begins the session, **Snooze 5 min** delays it, and the cross skips it.
+3. A full-screen guided session if you keep ignoring it. Gentle coaching stops at the card.
 
 While you are full-screen in a creative application, normal breaks wait. Eye-strain and lower-back breaks do not.
 
@@ -43,9 +41,9 @@ When your PC is busy with a long render, AURA BREAK offers a longer recovery ses
 
 ## During a break
 
-The break screen shows the name, the guidance and a timer. Breathing breaks have a visual pacer that shows when to inhale, hold and exhale.
+A calm voice talks you through the session while a background track plays under it. The screen shows the name, an animated demo of the movement and a timer. Breathing sessions speak their introduction, then a pacer ring shows when to inhale, hold and exhale, and the voice counts the first few rounds in. When the time is up, a chime and a closing line play and the app asks whether it helped.
 
-The library includes:
+To start any session yourself, open the dashboard and click **Sessions**. They are:
 
 - **Eyes:** 20-20-20 distance gaze, palming, figure-8 and saccades, blink restoration, candle gaze.
 - **Breath:** box breathing, Nadi Shodhana, Bhramari, gentle Kapalabhati (daytime only), 4-7-8, Ujjayi, coherent breathing.
@@ -54,11 +52,13 @@ The library includes:
 
 ## The dashboard
 
-Open it from the tray. It shows the time to your next break, focus hours, breaks taken and skipped, hydration (**+ glass** adds one), your Strain Index and one plain insight. Use **day** and **week** to change the range, and the **Mood** and **Energy** buttons to note how you feel.
+Open it from the tray. **Start break now** picks a session for you. The panel shows the time to your next break, focus hours, breaks taken and skipped, hydration (**+ glass** adds one), your Strain Index and one plain insight. Use **day** and **week** to change the range, and the **Mood** and **Energy** buttons to note how you feel.
 
 The Strain Index compares your typing and mouse rhythm with your own 7-day baseline, so it takes about a week to settle.
 
 **Export:** click the CSV or Markdown export button on the dashboard. The file is written to your data folder as `aura_export.csv` or `aura_export.md`.
+
+**Log a break** records a break you took away from the app.
 
 ## Settings
 
@@ -69,11 +69,18 @@ Open the dashboard, then Settings.
 1. Each anchor (breakfast, lunch, dinner, yoga class) shows its allowed window.
 2. Pick a new time, then click away to save. It stays inside the window.
 3. Click **Start today's yoga class (1 h)** when your class begins. The yoga anchor needs this each day.
+4. **Focus cycle:** 25, 52 or 90 minutes of focus before a longer break.
+5. **Lock the keyboard and mouse:** off by default. It needs the app to run as administrator, or Windows ignores it.
+
+**Sound**
+
+- **Spoken guidance:** on or off.
+- **Voice volume** and **Background volume**.
+- **Background:** Auto fits each break. You can also choose Silence or one track for all breaks. **Hear background** and **Hear voice** let you test them. The binaural tracks work best on headphones.
 
 **Sensing**
 
-- **Tier 1, keystroke and mouse dynamics:** on or off.
-- **Tier 2, webcam:** this version has no working webcam sensing.
+- **Keystroke and mouse rhythm:** on or off.
 - **Recalibrate Strain Index:** restarts your baseline.
 
 **Circadian**
@@ -100,5 +107,5 @@ Running the installer over an existing copy offers three choices:
 ## Troubleshooting
 
 - **No break appeared:** check the tray menu in case it is paused, and check for a full-screen application holding non-urgent breaks.
-- **No sound:** this version has no audio files.
+- **No sound:** check **Settings**, **Sound**, then the Windows volume mixer. **Hear voice** tests it.
 - **Sunset time seems off:** location is estimated from your PC's time zone.

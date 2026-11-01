@@ -1,5 +1,5 @@
-// First-run integrity check. The installer ships a SHA-256 manifest of
-// every bundled asset; if a file is missing or tampered, we surface it.
+// Startup integrity check. The installer ships a SHA-256 manifest of
+// every bundled asset; a missing or altered file is logged, and the app runs on.
 use anyhow::{anyhow, Result};
 use sha2::{Digest, Sha256};
 use std::path::Path;
@@ -10,7 +10,7 @@ pub fn verify_assets(app: &AppHandle) -> Result<()> {
         .path()
         .resource_dir()
         .map_err(|e| anyhow!("resource dir: {e}"))?;
-    let manifest_path = resource_dir.join("assets/manifest.sha256");
+    let manifest_path = resource_dir.join("manifest.sha256");
     if !manifest_path.exists() {
         log::warn!("no asset manifest found — skipping integrity check (dev build?)");
         return Ok(());

@@ -1,8 +1,7 @@
 // IPC contract — Tauri commands exposed to the React frontend.
 // Every command is local; nothing here can reach a network.
-use crate::break_engine::{BreakType, EngineSnapshot};
-use crate::{circadian, content, scheduler, AppState};
-use serde::Serialize;
+use crate::break_engine::{BreakType, EngineSnapshot, EngineState};
+use crate::{audio_player, circadian, content, notifier, scheduler, AppState};
 use serde_json::{json, Value};
 use tauri::{AppHandle, State};
 
@@ -33,46 +32,59 @@ pub fn get_engine_state(state: State<AppState>) -> R<EngineSnapshot> {
     })
 }
 
-#[tauri::command]
-pub fn start_break_now(state: State<AppState>, break_type: Option<String>) -> R<Value> {
+// Window-opening commands run off the main thread (async), or WebView2 deadlocks.
+#[tauri::command(async)]
+pub fn start_break_now(
+    app: AppHandle,
+    break_type: Option<String>,
+    protocol_id: Option<String>,
+    break_id: Option<i64>,
+) -> R<Value> {
     let bt = parse_break_type(break_type.as_deref().unwrap_or("short"));
-    let protocol = content::find("eye.202020");
-    let db = state.db.lock();
-    let id = db
-        .insert_break_event(bt_str(bt), "manual", Some(protocol.id), None, "queued")
-        .map_err(e)?;
-    drop(db);
-    state.engine.lock().begin_break(bt, protocol.id.to_string(), id);
-    Ok(json!({ "break_id": id, "protocol_id": protocol.id }))
+    let protocol = protocol_id.as_deref().map(content::find);
+    let (id, pid) = notifier::start_now(&app, bt, protocol, break_id);
+    Ok(json!({ "break_id": id, "protocol_id": pid }))
 }
 
-#[tauri::command]
-pub fn snooze_break(state: State<AppState>, minutes: i64) -> R<Value> {
-    let mut engine = state.engine.lock();
-    let ok = engine.snooze();
-    let left = crate::break_engine::MAX_SNOOZES.saturating_sub(engine.snoozes_used);
+#[tauri::command(async)]
+pub fn snooze_break(app: AppHandle, break_id: i64, minutes: i64) -> R<Value> {
+    let ok = notifier::snooze(&app, break_id, minutes);
     if ok {
         log::info!("break snoozed {minutes}m");
     }
-    Ok(json!({ "ok": ok, "snoozes_left": left }))
+    Ok(json!({ "ok": ok }))
 }
 
-#[tauri::command]
-pub fn skip_break(state: State<AppState>, break_id: i64, reason: String) -> R<Value> {
+/// The type a break was filed under decides which clocks it resets.
+fn filed_type(state: &AppState, break_id: i64) -> BreakType {
+    let db = state.db.lock();
+    let t: String = db
+        .conn()
+        .query_row("SELECT break_type FROM break_events WHERE id=?1", [break_id], |r| r.get(0))
+        .unwrap_or_default();
+    parse_break_type(&t)
+}
+
+#[tauri::command(async)]
+pub fn skip_break(app: AppHandle, state: State<AppState>, break_id: i64, reason: String) -> R<Value> {
+    let bt = filed_type(&state, break_id);
     state.db.lock().record_skip(break_id, &reason).map_err(e)?;
-    state.engine.lock().end_break(BreakType::Micro, false);
+    state.engine.lock().end_break(bt, false);
+    notifier::stop_session_audio(&app);
+    notifier::close_window(&app, "hud");
+    notifier::close_window(&app, "break");
     Ok(json!({ "ok": true }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn complete_break(
+    app: AppHandle,
     state: State<AppState>,
     break_id: i64,
-    break_type: String,
     duration_s: i64,
     helpful: Option<i64>,
 ) -> R<Value> {
-    let bt = parse_break_type(&break_type);
+    let bt = filed_type(&state, break_id);
     state
         .db
         .lock()
@@ -81,6 +93,87 @@ pub fn complete_break(
     // Eye micro-breaks don't reset the 4h lockout clock; longer breaks do.
     let real = !matches!(bt, BreakType::Micro);
     state.engine.lock().end_break(bt, real);
+    notifier::close_window(&app, "break");
+    Ok(json!({ "ok": true }))
+}
+
+/// A break window closed without Skip or Finish (Alt+F4) still ends its break.
+pub fn break_window_gone(app: &AppHandle) {
+    use tauri::Manager;
+    notifier::stop_session_audio(app);
+    let state = app.state::<AppState>();
+    let open = {
+        let engine = state.engine.lock();
+        match engine.state {
+            EngineState::Focus | EngineState::Paused | EngineState::Boot | EngineState::Away => None,
+            _ => engine.active_break_id,
+        }
+    };
+    if let Some(id) = open {
+        let bt = filed_type(&state, id);
+        let _ = state.db.lock().record_skip(id, "window_closed");
+        state.engine.lock().end_break(bt, false);
+    }
+}
+
+// ---- session audio ----------------------------------------------------
+#[tauri::command]
+pub fn start_session_audio(app: AppHandle, protocol_id: String) -> R<Value> {
+    notifier::session_audio(&app, content::find(&protocol_id));
+    Ok(json!({ "ok": true }))
+}
+
+#[tauri::command]
+pub fn stop_session_audio(app: AppHandle) -> R<Value> {
+    notifier::stop_session_audio(&app);
+    Ok(json!({ "ok": true }))
+}
+
+/// The session ran its full length: closing chime and a kind word.
+#[tauri::command]
+pub fn finish_session_audio(app: AppHandle) -> R<Value> {
+    notifier::stop_session_audio(&app);
+    audio_player::play_cue(&app, "chime_up");
+    let later = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(1800));
+        audio_player::play_voice(&later, "say_done");
+    });
+    Ok(json!({ "ok": true }))
+}
+
+#[tauri::command]
+pub fn play_word(app: AppHandle, word: String) -> R<Value> {
+    audio_player::play_word(&app, &word);
+    Ok(json!({ "ok": true }))
+}
+
+/// Settings: hear a background sound. `None` stops it.
+#[tauri::command]
+pub fn preview_ambient(app: AppHandle, name: Option<String>) -> R<Value> {
+    audio_player::set_ambient(&app, name.as_deref());
+    Ok(json!({ "ok": true }))
+}
+
+// ---- meal + yoga cards --------------------------------------------------
+#[tauri::command(async)]
+pub fn anchor_done(app: AppHandle, state: State<AppState>, kind: String) -> R<Value> {
+    if kind == "yoga" {
+        let db = state.db.lock();
+        db.insert_break_event("long", "scheduled", None, Some("Yoga class"), "completed")
+            .map_err(e)?;
+    } else {
+        state.db.lock().log_meal(&kind, true).map_err(e)?;
+    }
+    audio_player::stop_voice();
+    notifier::close_window(&app, "anchor");
+    Ok(json!({ "ok": true }))
+}
+
+#[tauri::command(async)]
+pub fn close_anchor(app: AppHandle) -> R<Value> {
+    audio_player::stop_voice();
+    notifier::close_window(&app, "anchor");
     Ok(json!({ "ok": true }))
 }
 
@@ -91,11 +184,20 @@ pub fn log_manual_break(
     start: Option<String>,
     end: Option<String>,
 ) -> R<Value> {
-    let _ = (start, end);
     let db = state.db.lock();
     let id = db
         .insert_break_event("short", "manual", None, Some(&label), "completed")
         .map_err(e)?;
+    let minutes = start.and_then(|v| v.parse::<i64>().ok()).or(end.and_then(|v| v.parse::<i64>().ok()));
+    if let Some(m) = minutes {
+        db.finish_break_event(id, "completed", m * 60, None).map_err(e)?;
+    }
+    drop(db);
+    // A break you took on your own counts: the clocks restart from now.
+    let mut engine = state.engine.lock();
+    if engine.state == EngineState::Focus {
+        engine.end_break(BreakType::Short, true);
+    }
     Ok(json!({ "break_id": id, "label": label }))
 }
 
@@ -138,35 +240,35 @@ pub fn get_dashboard(state: State<AppState>, range: String) -> R<Value> {
     let focus_s: i64 = conn
         .query_row(
             "SELECT COALESCE(SUM(duration_s),0) FROM focus_sessions
-             WHERE date(started_at) >= date('now',?1)",
+             WHERE date(started_at,'localtime') >= date('now','localtime',?1)",
             [since], |r| r.get(0),
         )
         .unwrap_or(0);
     let taken: i64 = conn
         .query_row(
             "SELECT count(*) FROM break_events
-             WHERE status='completed' AND date(queued_at) >= date('now',?1)",
+             WHERE status='completed' AND date(queued_at,'localtime') >= date('now','localtime',?1)",
             [since], |r| r.get(0),
         )
         .unwrap_or(0);
     let skipped: i64 = conn
         .query_row(
             "SELECT count(*) FROM break_events
-             WHERE status='skipped' AND date(queued_at) >= date('now',?1)",
+             WHERE status='skipped' AND date(queued_at,'localtime') >= date('now','localtime',?1)",
             [since], |r| r.get(0),
         )
         .unwrap_or(0);
     let hydration: i64 = conn
         .query_row(
             "SELECT COALESCE(SUM(glasses),0) FROM hydration_log
-             WHERE date(ts) >= date('now',?1)",
+             WHERE date(ts,'localtime') >= date('now','localtime',?1)",
             [since], |r| r.get(0),
         )
         .unwrap_or(0);
     let avg_strain: f64 = conn
         .query_row(
             "SELECT COALESCE(AVG(strain_index),0) FROM strain_samples
-             WHERE date(ts) >= date('now',?1)",
+             WHERE date(ts,'localtime') >= date('now','localtime',?1)",
             [since], |r| r.get(0),
         )
         .unwrap_or(0.0);
@@ -191,9 +293,6 @@ pub fn get_dashboard(state: State<AppState>, range: String) -> R<Value> {
 }
 
 // ---- settings -------------------------------------------------------
-#[derive(Serialize)]
-pub struct SettingsPayload(std::collections::HashMap<String, String>);
-
 #[tauri::command]
 pub fn get_settings(state: State<AppState>) -> R<Value> {
     let db = state.db.lock();
@@ -207,8 +306,14 @@ pub fn get_settings(state: State<AppState>) -> R<Value> {
 }
 
 #[tauri::command]
-pub fn update_setting(state: State<AppState>, key: String, value: String) -> R<Value> {
+pub fn update_setting(app: AppHandle, state: State<AppState>, key: String, value: String) -> R<Value> {
     state.db.lock().set_setting(&key, &value).map_err(e)?;
+    if key == "voice_volume" || key == "ambient_volume" {
+        audio_player::apply_levels(&app);
+    }
+    if key == "tier1_input" {
+        crate::input_dynamics::set_enabled(value != "off");
+    }
     Ok(json!({ "ok": true }))
 }
 
@@ -270,17 +375,6 @@ pub fn get_content_pack(_filter: Option<String>) -> R<Value> {
 }
 
 #[tauri::command]
-pub fn enable_webcam(state: State<AppState>, consent: bool) -> R<Value> {
-    if !consent {
-        return Ok(json!({ "ok": false }));
-    }
-    state.db.lock().set_setting("tier2_webcam", "on").map_err(e)?;
-    #[cfg(feature = "vision")]
-    crate::vision::start();
-    Ok(json!({ "ok": true }))
-}
-
-#[tauri::command]
 pub fn recalibrate_strain(state: State<AppState>) -> R<Value> {
     state.strain.lock().recalibrate();
     Ok(json!({ "ok": true }))
@@ -339,15 +433,5 @@ fn parse_break_type(s: &str) -> BreakType {
         "meal" => BreakType::Meal,
         "winddown" => BreakType::WindDown,
         _ => BreakType::Short,
-    }
-}
-
-fn bt_str(bt: BreakType) -> &'static str {
-    match bt {
-        BreakType::Micro => "micro",
-        BreakType::Short => "short",
-        BreakType::Long => "long",
-        BreakType::Meal => "meal",
-        BreakType::WindDown => "winddown",
     }
 }

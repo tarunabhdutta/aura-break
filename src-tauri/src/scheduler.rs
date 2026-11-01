@@ -1,6 +1,6 @@
 // The 1 Hz heartbeat. Drives the Break Engine, samples the Strain Index
 // once a minute, and enforces the editable-but-mandatory routine anchors.
-use crate::break_engine::{BreakType, EngineState};
+use crate::break_engine::EngineState;
 use crate::{circadian, content, AppState};
 use chrono::{Local, Timelike};
 use std::time::Duration;
@@ -41,6 +41,7 @@ fn tick(app: &AppHandle, second: u64) {
     if second % 60 == 0 {
         sample_strain(app, &state);
         check_anchors(app, &state);
+        log_focus(&state);
     }
 
     // --- circadian context ------------------------------------------
@@ -58,15 +59,19 @@ fn tick(app: &AppHandle, second: u64) {
             parse_hhmm(&db.get_setting("wind_down_start").unwrap_or_default()).unwrap_or(90),
         )
     };
+    let cycle = state.db.lock().get_setting("cycle_mode").unwrap_or_default();
+    state.engine.lock().set_cycle(cycle_focus_minutes(&cycle));
     let phase = circadian::current_phase(lat, lon, tz, wd_start);
 
     // --- drive the engine -------------------------------------------
     let decision = {
         let mut engine = state.engine.lock();
-        if engine.state == EngineState::Focus || engine.state == EngineState::Boot {
-            if engine.state == EngineState::Boot {
-                engine.state = EngineState::Focus;
-            }
+        match engine.state {
+            EngineState::Paused if !engine.paused => engine.state = EngineState::Focus,
+            EngineState::Boot => engine.state = EngineState::Focus,
+            _ => {}
+        }
+        if matches!(engine.state, EngineState::Focus | EngineState::Paused) {
             engine.tick_focus(phase)
         } else {
             None
@@ -74,25 +79,13 @@ fn tick(app: &AppHandle, second: u64) {
     };
 
     if let Some(dec) = decision {
-        let hour = Local::now().hour() as u8;
-        let strain = state.strain.lock().current();
-        let need_eye = dec.critical_reason == "eye";
-        let need_lumbar = dec.critical_reason == "lumbar";
-        let lumbar_limited = {
-            let db = state.db.lock();
-            db.conn()
-                .query_row(
-                    "SELECT count(*) FROM physical_limitations WHERE region='lumbar'",
-                    [], |r| r.get::<_, i64>(0),
-                )
-                .map(|n| n > 0)
-                .unwrap_or(false)
-        };
-        let protocol = content::select(phase, hour, strain, need_eye, need_lumbar, lumbar_limited);
+        let protocol = choose_protocol(&state, Some(dec.critical_reason));
+        // The engine leaves Focus here, so this break is decided exactly once.
+        state.engine.lock().begin_break(dec.break_type, protocol.id.to_string(), -1);
 
         // Flow Guard: non-critical breaks may be deferred once if a DCC app
         // is fullscreen with recent input. Critical breaks are never deferred.
-        crate::notifier::queue_break(app, dec.break_type, protocol, dec.is_critical());
+        crate::notifier::queue_break(app, dec.break_type, protocol, dec.is_critical(), None);
     }
 
     // --- emit a 1 Hz tick to the UI ---------------------------------
@@ -111,6 +104,15 @@ fn tick(app: &AppHandle, second: u64) {
     };
     let _ = app.emit("engine://tick", &snapshot);
 
+    // --- tray ring ---------------------------------------------------
+    if second % 15 == 1 {
+        let (left, paused) = {
+            let engine = state.engine.lock();
+            (snapshot.next_break_in_s as f64 / engine.block_target_s.max(1) as f64, engine.paused)
+        };
+        crate::notifier::update_tray(app, snapshot.next_break_in_s, left, paused);
+    }
+
     // --- circadian one-shots ----------------------------------------
     if second % 300 == 0 && circadian::warm_screen_due(lat, lon, tz) {
         let _ = app.emit("circadian://phase", phase);
@@ -119,12 +121,19 @@ fn tick(app: &AppHandle, second: u64) {
 
 fn sample_strain(app: &AppHandle, state: &AppState) {
     let raw = state.input.drain();
+    let sensing = state.db.lock().get_setting("tier1_input").as_deref() != Some("off");
+    crate::input_dynamics::set_enabled(sensing);
+    if !sensing {
+        return;
+    }
     let active_app = crate::window_watcher::active_app();
     let switches = crate::window_watcher::switch_count_and_reset();
     let sample = state.strain.lock().ingest(&raw, active_app, switches);
     if let Err(e) = state.db.lock().insert_strain_sample(&sample) {
         log::warn!("strain sample insert failed: {e}");
     }
+    let rows = state.strain.lock().baseline_rows();
+    let _ = state.db.lock().save_baseline(&rows);
     if sample.strain_index > 65.0 {
         let dominant = state.strain.lock().dominant_fatigue().to_string();
         let _ = app.emit(
@@ -144,24 +153,11 @@ fn check_anchors(app: &AppHandle, state: &AppState) {
     for a in anchors.iter().filter(|a| a.enabled && !a.done_today) {
         // Gentle reminder at the chosen start time.
         if mins == a.start_min {
-            let _ = app.emit(
-                "anchor://due",
-                serde_json::json!({
-                    "id": a.id, "kind": a.kind, "label": a.label,
-                    "requires_confirm": a.requires_confirm,
-                    "min_duration_s": a.min_duration_s,
-                }),
-            );
+            crate::notifier::anchor_card(app, &a.kind, &a.label, false);
         }
         // Mandatory escalation: window is closing and it still isn't logged.
         if mins == a.window_end_min - 15 && a.mandatory {
-            let _ = app.emit(
-                "anchor://urgent",
-                serde_json::json!({
-                    "id": a.id, "label": a.label,
-                    "message": format!("{} is non-negotiable — its window closes in 15 minutes.", a.label),
-                }),
-            );
+            crate::notifier::anchor_card(app, &a.kind, &a.label, true);
         }
     }
 }
@@ -208,10 +204,10 @@ pub fn load_anchors(state: &AppState) -> Vec<RoutineAnchor> {
 fn anchor_done_today(conn: &rusqlite::Connection, kind: &str) -> bool {
     let table_query = match kind {
         "yoga" => "SELECT count(*) FROM break_events
-                    WHERE label='Yoga class' AND date(queued_at)=date('now')
+                    WHERE label='Yoga class' AND date(queued_at,'localtime')=date('now','localtime')
                     AND status IN ('completed','away')",
         _ => "SELECT count(*) FROM meal_log
-                WHERE meal_type=?1 AND date(ts)=date('now')",
+                WHERE meal_type=?1 AND date(ts,'localtime')=date('now','localtime')",
     };
     if kind == "yoga" {
         conn.query_row(table_query, [], |r| r.get::<_, i64>(0))
@@ -231,12 +227,56 @@ pub fn clamp_anchor_time(new_min: i32, window_start: i32, window_end: i32, durat
     new_min.clamp(window_start, latest_start.max(window_start))
 }
 
+/// Choose what to offer next, from the time of day, strain and body limits.
+/// `reason` is "eye" or "lumbar" for a critical break.
+pub fn choose_protocol(state: &AppState, reason: Option<&str>) -> &'static content::Protocol {
+    let (lat, lon, tz, wd_start, limitations, turn) = {
+        let db = state.db.lock();
+        let (lat, lon, tz) = circadian::resolve_location(
+            db.get_setting("city_lat").and_then(|v| v.parse().ok()),
+            db.get_setting("city_lon").and_then(|v| v.parse().ok()),
+            db.get_setting("tz_offset_min").and_then(|v| v.parse().ok()),
+        );
+        let wd = parse_hhmm(&db.get_setting("wind_down_start").unwrap_or_default()).unwrap_or(90);
+        let limits = db.get_setting("limitations").unwrap_or_default();
+        let limits: Vec<String> = serde_json::from_str(&limits).unwrap_or_default();
+        let turn: i64 = db
+            .conn()
+            .query_row("SELECT count(*) FROM break_events", [], |r| r.get(0))
+            .unwrap_or(0);
+        (lat, lon, tz, wd, limits, turn)
+    };
+    let strain = state.strain.lock().current();
+    content::select(
+        circadian::current_phase(lat, lon, tz, wd_start),
+        Local::now().hour() as u8,
+        strain,
+        reason == Some("eye"),
+        reason == Some("lumbar"),
+        &limitations,
+        turn as u64,
+    )
+}
+
+/// Minutes of focus before a break, for each cycle offered in Settings.
+fn cycle_focus_minutes(mode: &str) -> i64 {
+    match mode {
+        "25_5" => 25,
+        "90_20" => 90,
+        _ => 52,
+    }
+}
+
+fn log_focus(state: &AppState) {
+    let seconds = state.engine.lock().take_unlogged_focus();
+    if seconds > 0 {
+        let db = state.db.lock();
+        let cycle = db.get_setting("cycle_mode").unwrap_or_default();
+        let _ = db.add_focus(seconds, &cycle);
+    }
+}
+
 fn parse_hhmm(s: &str) -> Option<i32> {
     let (h, m) = s.split_once(':')?;
     Some(h.parse::<i32>().ok()? * 60 + m.parse::<i32>().ok()?)
-}
-
-/// Helper used by the engine when a manual/away break ends.
-pub fn end_active_break(state: &AppState, bt: BreakType, real: bool) {
-    state.engine.lock().end_break(bt, real);
 }

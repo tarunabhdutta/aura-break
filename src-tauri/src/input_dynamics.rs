@@ -2,9 +2,16 @@
 // We count events and measure timings only. No key codes, no text, ever.
 // This is explicitly not a keylogger: aggregates are all that exist in memory.
 use parking_lot::Mutex;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Instant;
+
+/// Settings can turn sensing off. Nothing is counted while it is.
+static ENABLED: AtomicBool = AtomicBool::new(true);
+
+pub fn set_enabled(on: bool) {
+    ENABLED.store(on, Ordering::Relaxed);
+}
 
 #[derive(Default)]
 struct Counters {
@@ -35,6 +42,9 @@ impl InputDynamics {
     }
 
     pub fn on_key(&self, is_backspace: bool) {
+        if !ENABLED.load(Ordering::Relaxed) {
+            return;
+        }
         self.counters.keystrokes.fetch_add(1, Ordering::Relaxed);
         if is_backspace {
             self.counters.backspaces.fetch_add(1, Ordering::Relaxed);
@@ -51,10 +61,16 @@ impl InputDynamics {
     }
 
     pub fn on_click(&self) {
+        if !ENABLED.load(Ordering::Relaxed) {
+            return;
+        }
         self.counters.clicks.fetch_add(1, Ordering::Relaxed);
     }
 
     pub fn on_mouse_move(&self, x: i32, y: i32) {
+        if !ENABLED.load(Ordering::Relaxed) {
+            return;
+        }
         let mut last = self.last_mouse.lock();
         if let Some((px, py)) = *last {
             let dx = (x - px) as f64;

@@ -55,11 +55,6 @@ pub fn in_creative_flow() -> bool {
     fullscreen && DCC_APPS.iter().any(|d| app.contains(d))
 }
 
-pub fn is_dcc_app() -> bool {
-    let app = active_app().unwrap_or_default().to_lowercase();
-    DCC_APPS.iter().any(|d| app.contains(d))
-}
-
 fn foreground_window() -> (Option<String>, bool) {
     #[cfg(windows)]
     {

@@ -6,11 +6,21 @@ import { api, minToHHMM, type RoutineAnchor } from "../lib/ipc";
 export default function Settings() {
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [anchors, setAnchors] = useState<RoutineAnchor[]>([]);
+  const [previewing, setPreviewing] = useState(false);
 
   useEffect(() => {
     api.getSettings().then(setSettings);
     api.getRoutineAnchors().then(setAnchors);
+    return () => { api.previewAmbient(null); };
   }, []);
+
+  function preview() {
+    const on = !previewing;
+    setPreviewing(on);
+    const choice = settings.ambient ?? "auto";
+    const name = choice === "auto" ? "rain" : choice === "none" ? null : choice;
+    api.previewAmbient(on ? name : null);
+  }
 
   function set(key: string, value: string) {
     setSettings((s) => ({ ...s, [key]: value }));
@@ -35,7 +45,7 @@ export default function Settings() {
 
       <Tabs.Root defaultValue="schedule" className="mt-6">
         <Tabs.List className="flex gap-2 border-b border-hud-edge pb-2">
-          {["schedule", "sensing", "circadian", "privacy"].map((t) => (
+          {["schedule", "sound", "sensing", "circadian", "privacy"].map((t) => (
             <Tabs.Trigger key={t} value={t}
               className="px-3 py-1 rounded text-sm capitalize data-[state=active]:bg-hud-teal data-[state=active]:text-hud-bg">
               {t}
@@ -80,28 +90,48 @@ export default function Settings() {
             className="px-4 py-2 rounded bg-hud-teal text-hud-bg text-sm">
             Start today's yoga class (1 h)
           </button>
+          <Choice label="Focus cycle" value={settings.cycle_mode ?? "52_17"}
+            onChange={(v) => set("cycle_mode", v)}
+            options={[["25_5", "25 min focus"], ["52_17", "52 min focus"], ["90_20", "90 min focus"]]} />
+          <Toggle label="Lock the keyboard and mouse for 90 seconds after 4 unbroken hours, if I keep ignoring breaks"
+            on={settings.lockout_enabled === "true"}
+            onToggle={(v) => set("lockout_enabled", v ? "true" : "false")} />
+        </Tabs.Content>
+
+        {/* --- Sound --- */}
+        <Tabs.Content value="sound" className="mt-5 space-y-3">
+          <p className="text-hud-dim text-sm">
+            Every break already picks a fitting background by itself. Change these only if you want to.
+          </p>
+          <Toggle label="Spoken guidance" on={settings.voice_on !== "off"}
+            onToggle={(v) => set("voice_on", v ? "on" : "off")} />
+          <Level label="Voice volume" value={settings.voice_volume ?? "1.0"}
+            onChange={(v) => set("voice_volume", v)} />
+          <Choice label="Background" value={settings.ambient ?? "auto"}
+            onChange={(v) => {
+              set("ambient", v);
+              if (previewing) { setPreviewing(false); api.previewAmbient(null); }
+            }}
+            options={[["auto", "Auto (fits each break)"], ["none", "Silence"], ["rain", "Rain"],
+              ["river", "River"], ["forest", "Forest"], ["tanpura", "Tanpura"], ["lofi", "Lo-fi"],
+              ["binaural_focus", "Binaural: focus"], ["binaural_recovery", "Binaural: recovery"],
+              ["binaural_rest", "Binaural: rest"]]} />
+          <Level label="Background volume" value={settings.ambient_volume ?? "0.4"}
+            onChange={(v) => set("ambient_volume", v)} />
+          <div className="flex gap-4 text-sm">
+            <button onClick={preview} className="text-hud-teal">
+              {previewing ? "Stop background" : "Hear background"}
+            </button>
+            <button onClick={() => api.playWord("say_done")} className="text-hud-teal">Hear voice</button>
+          </div>
+          <p className="text-hud-dim text-xs">Binaural tracks work best on headphones.</p>
         </Tabs.Content>
 
         {/* --- Sensing --- */}
         <Tabs.Content value="sensing" className="mt-5 space-y-3">
-          <Toggle label="Tier 1 — keystroke & mouse dynamics"
+          <Toggle label="Keystroke & mouse rhythm (timing and counts only, never what you type)"
             on={settings.tier1_input === "on"}
             onToggle={(v) => set("tier1_input", v ? "on" : "off")} />
-          <div className="rounded-lg bg-hud-panel border border-hud-edge p-4">
-            <div className="flex items-center justify-between">
-              <span>Tier 2 — webcam blink & posture</span>
-              <span className="text-hud-dim text-sm">
-                {settings.tier2_webcam === "on" ? "On" : "Off"}
-              </span>
-            </div>
-            <p className="text-hud-dim text-xs mt-1">
-              On-device only. Frames are never saved or transmitted.
-            </p>
-            {settings.tier2_webcam !== "on" && (
-              <button onClick={() => api.enableWebcam(true).then(() => set("tier2_webcam", "on"))}
-                className="mt-2 text-sm text-hud-teal">Enable webcam (opens consent)</button>
-            )}
-          </div>
           <button onClick={() => api.recalibrateStrain()}
             className="text-sm text-hud-teal">Recalibrate Strain Index</button>
         </Tabs.Content>
@@ -143,6 +173,28 @@ function Toggle({ label, on, onToggle }: { label: string; on: boolean; onToggle:
         className={`w-12 h-6 rounded-full ${on ? "bg-hud-teal" : "bg-hud-edge"}`}>
         <div className={`w-5 h-5 rounded-full bg-hud-bg transition-transform ${on ? "translate-x-6" : "translate-x-1"}`} />
       </button>
+    </div>
+  );
+}
+function Choice({ label, value, onChange, options }: {
+  label: string; value: string; onChange: (v: string) => void; options: string[][];
+}) {
+  return (
+    <div className="rounded-lg bg-hud-panel border border-hud-edge p-4 flex items-center justify-between">
+      <span>{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)}
+        className="bg-hud-bg border border-hud-edge rounded px-2 py-1">
+        {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
+      </select>
+    </div>
+  );
+}
+function Level({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="rounded-lg bg-hud-panel border border-hud-edge p-4 flex items-center justify-between gap-6">
+      <span>{label}</span>
+      <input type="range" min={0} max={1} step={0.05} defaultValue={value}
+        onChange={(e) => onChange(e.target.value)} className="w-56 accent-[#4fd1c5]" />
     </div>
   );
 }

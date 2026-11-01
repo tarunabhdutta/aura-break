@@ -9,7 +9,7 @@ ManifestDPIAware true
 
 ; ---- Version (injected by build_installer.ps1; defaults here for manual runs)
 !ifndef VERSION
-  !define VERSION "0.1.0"
+  !define VERSION "1.0.0"
 !endif
 !ifndef BUILD_DATE
   !define BUILD_DATE "unknown"

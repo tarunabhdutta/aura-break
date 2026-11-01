@@ -13,10 +13,6 @@ installer/stage/
 installer/redist/*
 !installer/redist/README.txt
 
-# Bundled binary assets, produced or fetched at build time
-src-tauri/assets/tts/*.exe
-src-tauri/assets/tts/voices/*.onnx
-
 # User data
 data/
 *.sqlite

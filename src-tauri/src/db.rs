@@ -41,6 +41,13 @@ impl Db {
             self.conn.execute_batch(sql)?;
             log::info!("database initialized at schema v1");
         }
+        // Later settings. Safe on every launch: existing choices are kept.
+        self.conn.execute_batch(
+            "DELETE FROM settings WHERE key IN ('tier2_webcam','voice');
+             INSERT OR IGNORE INTO settings(key,value) VALUES
+                ('voice_on','on'), ('ambient','auto'),
+                ('voice_volume','1.0'), ('ambient_volume','0.4');",
+        )?;
         Ok(())
     }
 
@@ -113,16 +120,54 @@ impl Db {
         self.conn.execute(
             "INSERT INTO strain_samples
                (ts,strain_index,keystroke_rate,keystroke_var,backspace_ratio,
-                click_rate,cursor_velocity,path_overshoot,active_app,app_switches,
-                blink_rate,posture_score)
-             VALUES (datetime('now'),?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
+                click_rate,cursor_velocity,path_overshoot,active_app,app_switches)
+             VALUES (datetime('now'),?1,?2,?3,?4,?5,?6,?7,?8,?9)",
             rusqlite::params![
                 s.strain_index, s.keystroke_rate, s.keystroke_var, s.backspace_ratio,
                 s.click_rate, s.cursor_velocity, s.path_overshoot, s.active_app,
-                s.app_switches, s.blink_rate, s.posture_score
+                s.app_switches
             ],
         )?;
         Ok(())
+    }
+
+    // ---- focus time --------------------------------------------------
+    /// Add focus seconds to today's running total.
+    pub fn add_focus(&self, seconds: i64, cycle_mode: &str) -> Result<()> {
+        let changed = self.conn.execute(
+            "UPDATE focus_sessions SET duration_s=duration_s+?1, ended_at=datetime('now')
+             WHERE date(started_at,'localtime')=date('now','localtime')",
+            [seconds],
+        )?;
+        if changed == 0 {
+            self.conn.execute(
+                "INSERT INTO focus_sessions(started_at,ended_at,duration_s,cycle_mode)
+                 VALUES (datetime('now'),datetime('now'),?1,?2)",
+                (seconds, cycle_mode),
+            )?;
+        }
+        Ok(())
+    }
+
+    // ---- strain baseline -----------------------------------------------
+    pub fn save_baseline(&self, rows: &[(&'static str, f64, u32)]) -> Result<()> {
+        for (signal, mean, n) in rows {
+            self.conn.execute(
+                "INSERT INTO strain_baseline(signal,mean,stddev,sample_n,updated_at)
+                 VALUES(?1,?2,0,?3,datetime('now'))
+                 ON CONFLICT(signal) DO UPDATE SET mean=?2, sample_n=?3, updated_at=datetime('now')",
+                (signal, mean, n),
+            )?;
+        }
+        Ok(())
+    }
+
+    pub fn load_baseline(&self) -> Vec<(String, f64, u32)> {
+        let Ok(mut stmt) = self.conn.prepare("SELECT signal,mean,sample_n FROM strain_baseline") else {
+            return Vec::new();
+        };
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)));
+        rows.map(|it| it.flatten().collect()).unwrap_or_default()
     }
 
     // ---- trackers ----------------------------------------------------
@@ -132,7 +177,7 @@ impl Db {
             [glasses],
         )?;
         let total: i64 = self.conn.query_row(
-            "SELECT COALESCE(SUM(glasses),0) FROM hydration_log WHERE date(ts)=date('now')",
+            "SELECT COALESCE(SUM(glasses),0) FROM hydration_log WHERE date(ts,'localtime')=date('now','localtime')",
             [], |r| r.get(0),
         )?;
         Ok(total)

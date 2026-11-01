@@ -1,23 +1,46 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, type Protocol } from "../lib/ipc";
+import timing from "../lib/vo_timing.json";
 import BreathingPacer from "../components/BreathingPacer";
+import DemoFigure from "../components/DemoFigure";
+
+const voSecs = (p: Protocol) =>
+  (timing as Record<string, number>)[p.vo_asset.replace(/^vo\//, "").replace(/\.ogg$/, "")] ?? 0;
+
+// A spoken session never gets cut off: the clock runs at least as long as its voice.
+const sessionSecs = (p: Protocol) => Math.max(p.duration_s, Math.ceil(voSecs(p)) + 3);
+
+// Leave the session: Rust closes a real break window; the main window just navigates.
+function leave() {
+  if (getCurrentWindow().label === "main") window.location.hash = "#/dashboard";
+}
 
 // Tier-3 full-screen guided break: demo + voice + pacer + countdown.
 export default function BreakScreen({ query }: { query: URLSearchParams }) {
   const protocolId = query.get("p") ?? "eye.202020";
   const breakId = Number(query.get("b") ?? -1);
   const [protocol, setProtocol] = useState<Protocol | null>(null);
+  const [total, setTotal] = useState(0);
   const [remaining, setRemaining] = useState(0);
   const [done, setDone] = useState(false);
+  const [voiceOn, setVoiceOn] = useState(true);
+  const audioStarted = useRef(false);
 
   useEffect(() => {
-    api.getContentPack().then((pack) => {
+    Promise.all([api.getContentPack(), api.getSettings()]).then(([pack, settings]) => {
       const p = pack.find((x) => x.id === protocolId) ?? pack[0];
       setProtocol(p);
-      setRemaining(p.duration_s);
+      setVoiceOn(settings.voice_on !== "off");
+      setTotal(sessionSecs(p));
+      setRemaining(sessionSecs(p));
+      if (!audioStarted.current) {
+        audioStarted.current = true;
+        api.startSessionAudio(p.id);
+      }
     });
+    return () => { api.stopSessionAudio(); };
   }, [protocolId]);
 
   useEffect(() => {
@@ -27,22 +50,23 @@ export default function BreakScreen({ query }: { query: URLSearchParams }) {
   }, [remaining > 0]);
 
   useEffect(() => {
-    if (protocol && remaining === 0 && !done) setDone(true);
-  }, [remaining, protocol, done]);
+    if (protocol && total > 0 && remaining === 0 && !done) {
+      setDone(true);
+      api.finishSessionAudio();
+    }
+  }, [remaining, protocol, done, total]);
 
   const isBreath = protocol?.category === "Breath";
-  const elapsed = protocol ? protocol.duration_s - remaining : 0;
-  const pct = protocol ? (elapsed / protocol.duration_s) * 100 : 0;
+  const elapsed = total - remaining;
+  const pct = total ? (elapsed / total) * 100 : 0;
 
   async function finish(helpful?: number) {
-    if (protocol) {
-      await api.completeBreak(breakId, "short", elapsed, helpful);
-    }
-    await getCurrentWindow().close();
+    await api.completeBreak(breakId, elapsed, helpful);
+    leave();
   }
   async function skip() {
     await api.skipBreak(breakId, "not_now");
-    await getCurrentWindow().close();
+    leave();
   }
 
   const clock = useMemo(
@@ -60,16 +84,17 @@ export default function BreakScreen({ query }: { query: URLSearchParams }) {
       </div>
 
       <div className="flex items-center gap-16">
-        <div className="w-72 h-72 rounded-lg bg-hud-panel border border-hud-edge flex items-center justify-center overflow-hidden">
-          {/* Demo silhouette loop — bundled APNG under /assets. */}
-          <img
-            src={`/assets/${protocol.demo_asset}`}
-            alt={protocol.name}
-            className="max-h-full max-w-full opacity-90"
-            onError={(e) => ((e.target as HTMLImageElement).style.display = "none")}
+        {isBreath ? (
+          <BreathingPacer
+            protocolId={protocol.id}
+            waitSecs={voiceOn ? Math.ceil(voSecs(protocol)) : 0}
+            onWord={(w) => api.playWord(w)}
           />
-        </div>
-        {isBreath && <BreathingPacer protocolId={protocol.id} />}
+        ) : (
+          <div className="w-72 h-72 rounded-lg bg-hud-panel border border-hud-edge p-4">
+            <DemoFigure name={protocol.demo_asset} />
+          </div>
+        )}
       </div>
 
       <div className="w-1/2">
@@ -90,7 +115,7 @@ export default function BreakScreen({ query }: { query: URLSearchParams }) {
       {!done ? (
         <div className="flex gap-4">
           <button onClick={skip} className="px-5 py-2 rounded border border-hud-edge text-hud-dim hover:text-hud-text">
-            Skip — reason
+            Skip
           </button>
         </div>
       ) : (

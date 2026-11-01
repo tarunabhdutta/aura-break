@@ -68,8 +68,8 @@ export default function Onboarding() {
 
         {card === "goals" && (
           <Section title="What matters most?">
-            <p className="text-hud-dim">Eyes · Posture · Stress · Sleep ·
-              Hydration — the engine weights protocols toward your priorities.</p>
+            <p className="text-hud-dim">Eyes · Back · Stress · Sleep — breaks rotate
+              through all of them, and eye and lower-back breaks always come first.</p>
           </Section>
         )}
 
@@ -87,16 +87,17 @@ export default function Onboarding() {
 
         {card === "sensing" && (
           <Section title="How AURA BREAK senses fatigue">
-            <p className="text-hud-dim">Tier 1 reads keystroke and mouse
-              <b> timing and counts only — never what you type.</b> The webcam
-              tier (blink + posture) stays OFF until you explicitly enable it.</p>
+            <p className="text-hud-dim">AURA BREAK reads keystroke and mouse
+              <b> timing and counts only — never what you type.</b> It never
+              uses a camera. You can turn this sensing off in Settings.</p>
           </Section>
         )}
 
         {card === "cycle" && (
           <Section title="You're set">
-            <p className="text-hud-dim">Default cycle: 52 min focus / 17 min
-              break. Everything is adjustable later in Settings.</p>
+            <p className="text-hud-dim">A break comes after 52 minutes of focus,
+              with a short eye break every 20. A calm voice talks you through each
+              one. You can change the cycle, voice and background in Settings.</p>
           </Section>
         )}
 

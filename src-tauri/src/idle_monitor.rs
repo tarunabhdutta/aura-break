@@ -1,6 +1,6 @@
 // Tier 0 idle / away detection. Uses GetLastInputInfo — no permission.
 // An absence >= 5 min is logged as an `away` break event; a long gap is
-// auto-classified so the user's irregular school-run needs no action.
+// auto-classified, so an irregular absence needs no action.
 use crate::{break_engine::EngineState, AppState};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
@@ -10,24 +10,26 @@ const LONG_BREAK_S: u64 = 30 * 60;
 
 pub fn start(app: AppHandle) {
     std::thread::spawn(move || {
-        let mut away_since: Option<u64> = None;
+        let mut away_for: Option<u64> = None;
         loop {
             std::thread::sleep(Duration::from_secs(5));
             let idle = idle_seconds();
             let state = app.state::<AppState>();
 
             if idle >= AWAY_THRESHOLD_S {
-                if away_since.is_none() {
-                    away_since = Some(idle);
+                if let Some(longest) = away_for.as_mut() {
+                    *longest = idle;
+                } else {
+                    // A guided session keeps you off the keyboard too. Only Focus counts as away.
                     let mut engine = state.engine.lock();
                     if engine.state == EngineState::Focus {
                         engine.state = EngineState::Away;
+                        away_for = Some(idle);
+                        let _ = app.emit("engine://away", idle);
                     }
-                    let _ = app.emit("engine://away", idle);
                 }
-            } else if let Some(_) = away_since.take() {
+            } else if let Some(gap) = away_for.take() {
                 // Returned to the keyboard — classify and log the gap.
-                let gap = idle_at_return();
                 let bt = if gap >= LONG_BREAK_S {
                     crate::break_engine::BreakType::Long
                 } else {
@@ -65,9 +67,4 @@ fn idle_seconds() -> u64 {
         }
     }
     0
-}
-
-fn idle_at_return() -> u64 {
-    // The gap length is approximated from the previous poll cycle.
-    AWAY_THRESHOLD_S
 }

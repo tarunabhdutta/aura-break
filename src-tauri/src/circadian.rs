@@ -67,31 +67,29 @@ pub fn solar_times(date: NaiveDate, lat: f64, lon: f64, tz_offset_min: i32) -> S
 pub fn current_phase(lat: f64, lon: f64, tz_offset_min: i32, wind_down_start_min: i32) -> DayPhase {
     let now = Local::now();
     let mins = (now.hour() * 60 + now.minute()) as i32;
-    let solar = solar_times(now.date_naive(), lat, lon, tz_offset_min);
+    phase_at(mins, &solar_times(now.date_naive(), lat, lon, tz_offset_min), wind_down_start_min)
+}
 
-    if mins >= wind_down_start_min || mins < 180 {
-        // 01:30 .. 03:00 wind-down band (wraps past midnight)
-        if mins >= wind_down_start_min || mins < 180 {
-            return DayPhase::WindDown;
-        }
-    }
-    if mins >= 180 && mins < solar.sunrise_min {
+fn phase_at(mins: i32, solar: &SolarTimes, wind_down_start_min: i32) -> DayPhase {
+    // Wind-down runs to 03:00 and may start before or after midnight.
+    let winding_down = if wind_down_start_min < 180 {
+        mins >= wind_down_start_min && mins < 180
+    } else {
+        mins >= wind_down_start_min || mins < 180
+    };
+    if winding_down {
+        DayPhase::WindDown
+    } else if mins < 180 || mins >= 1320 {
+        DayPhase::Night
+    } else if mins < solar.sunrise_min {
         DayPhase::Predawn
     } else if mins < 720 {
         DayPhase::Morning
     } else if mins < solar.sunset_min {
         DayPhase::Day
-    } else if mins < 1320 {
-        DayPhase::Evening
     } else {
-        DayPhase::Night
+        DayPhase::Evening
     }
-}
-
-/// Caffeine cutoff = bedtime target minus 8h (caffeine half-life ~5-6h).
-pub fn caffeine_cutoff_min(work_end_min: i32) -> i32 {
-    let cutoff = work_end_min - 8 * 60;
-    if cutoff < 0 { cutoff + 1440 } else { cutoff }
 }
 
 /// True once the sun is down — triggers the warm-screen suggestion.
@@ -105,6 +103,26 @@ pub fn warm_screen_due(lat: f64, lon: f64, tz_offset_min: i32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_day_runs_through_every_phase() {
+        let solar = SolarTimes { sunrise_min: 300, sunset_min: 1020 };
+        for (mins, phase) in [
+            (30, DayPhase::Night),
+            (120, DayPhase::WindDown),
+            (240, DayPhase::Predawn),
+            (480, DayPhase::Morning),
+            (738, DayPhase::Day),
+            (1100, DayPhase::Evening),
+            (1380, DayPhase::Night),
+        ] {
+            assert_eq!(phase_at(mins, &solar, 90), phase, "at minute {mins}");
+        }
+        // A wind-down that starts before midnight.
+        assert_eq!(phase_at(1400, &solar, 1350), DayPhase::WindDown);
+        assert_eq!(phase_at(120, &solar, 1350), DayPhase::WindDown);
+        assert_eq!(phase_at(738, &solar, 1350), DayPhase::Day);
+    }
 
     #[test]
     fn stored_location_wins() {

@@ -50,6 +50,7 @@ pub struct BreakEngine {
     pub active_break_id: Option<i64>,
     pub active_protocol: Option<String>,
     pub paused: bool,
+    pub unlogged_focus_s: i64,   // focus time not yet written to the database
 }
 
 // 52/17 default cycle.
@@ -73,14 +74,17 @@ impl BreakEngine {
             active_break_id: None,
             active_protocol: None,
             paused: false,
+            unlogged_focus_s: 0,
         }
     }
 
     /// Advance one second of focus time. Returns a due break, if any.
     pub fn tick_focus(&mut self, phase: DayPhase) -> Option<BreakDecision> {
         if self.paused {
+            self.state = EngineState::Paused;
             return None;
         }
+        self.unlogged_focus_s += 1;
         self.focus_seconds += 1;
         self.last_micro_s += 1;
         self.last_lumbar_s += 1;
@@ -88,7 +92,7 @@ impl BreakEngine {
         self.state = EngineState::Focus;
 
         // Priority 1 — critical eye strain (time-driven, never gated by webcam).
-        if self.last_micro_s >= MICRO_INTERVAL_S {
+        if self.last_micro_s >= micro_interval_s() {
             return Some(BreakDecision::critical(BreakType::Micro, "eye"));
         }
         // Priority 2 — critical lumbar decompression.
@@ -126,14 +130,14 @@ impl BreakEngine {
     /// Reset focus after a completed break. `real_break` clears the
     /// lockout counter; a 20-sec eye drill does not.
     pub fn end_break(&mut self, bt: BreakType, real_break: bool) {
-        self.focus_seconds = 0;
         match bt {
+            // A 20-second eye drill does not end the focus block.
             BreakType::Micro => self.last_micro_s = 0,
-            BreakType::Short | BreakType::Long => {
+            _ => {
+                self.focus_seconds = 0;
                 self.last_micro_s = 0;
                 self.last_lumbar_s = 0;
             }
-            _ => {}
         }
         if real_break {
             self.unbroken_work_s = 0;
@@ -154,19 +158,48 @@ impl BreakEngine {
         }
     }
 
-    pub fn snooze(&mut self) -> bool {
+    /// Delay the pending break. Refused once the snoozes are used up.
+    pub fn snooze(&mut self, secs: i64) -> bool {
         if self.snoozes_used >= MAX_SNOOZES {
             return false;
         }
         self.snoozes_used += 1;
+        self.postpone(secs);
         true
+    }
+
+    /// Back to Focus, with every due clock set so nothing fires for `secs`.
+    pub fn postpone(&mut self, secs: i64) {
+        self.focus_seconds = self.focus_seconds.min(self.block_target_s - secs);
+        self.last_micro_s = self.last_micro_s.min(micro_interval_s() - secs);
+        self.last_lumbar_s = self.last_lumbar_s.min(LUMBAR_INTERVAL_S - secs);
+        self.active_break_id = None;
+        self.active_protocol = None;
+        self.state = EngineState::Focus;
+    }
+
+    /// Set the focus block length from the chosen cycle.
+    pub fn set_cycle(&mut self, focus_minutes: i64) {
+        self.block_target_s = focus_minutes * 60;
+    }
+
+    pub fn take_unlogged_focus(&mut self) -> i64 {
+        std::mem::take(&mut self.unlogged_focus_s)
     }
 
     pub fn next_break_in_s(&self) -> i64 {
         let by_block = self.block_target_s - self.focus_seconds;
-        let by_micro = MICRO_INTERVAL_S - self.last_micro_s;
+        let by_micro = micro_interval_s() - self.last_micro_s;
         by_block.min(by_micro).max(0)
     }
+}
+
+/// Test runs shorten the eye clock to see a real escalation in seconds.
+fn micro_interval_s() -> i64 {
+    std::env::var("AURABREAK_TEST_MICRO_S")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(MICRO_INTERVAL_S)
 }
 
 #[derive(Debug, Clone)]
@@ -185,5 +218,52 @@ impl BreakDecision {
     }
     pub fn is_critical(&self) -> bool {
         !self.critical_reason.is_empty()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_due_break_fires_once_and_stops_the_clock() {
+        let mut e = BreakEngine::new();
+        e.state = EngineState::Focus;
+        e.last_micro_s = MICRO_INTERVAL_S;
+        let d = e.tick_focus(DayPhase::Day).expect("eye break due");
+        e.begin_break(d.break_type, "eye.202020".into(), -1);
+        assert_eq!(e.state, EngineState::MicroBreak);
+    }
+
+    #[test]
+    fn an_eye_drill_does_not_end_the_focus_block() {
+        let mut e = BreakEngine::new();
+        e.focus_seconds = 1200;
+        e.last_micro_s = 1200;
+        e.end_break(BreakType::Micro, false);
+        assert_eq!((e.focus_seconds, e.last_micro_s), (1200, 0));
+        e.end_break(BreakType::Short, true);
+        assert_eq!(e.focus_seconds, 0);
+    }
+
+    #[test]
+    fn snooze_delays_every_clock_and_runs_out() {
+        let mut e = BreakEngine::new();
+        e.last_micro_s = MICRO_INTERVAL_S;
+        e.last_lumbar_s = LUMBAR_INTERVAL_S;
+        assert!(e.snooze(300));
+        assert_eq!(e.state, EngineState::Focus);
+        assert!(e.tick_focus(DayPhase::Day).is_none());
+        assert!(e.snooze(300));
+        assert!(!e.snooze(300));
+    }
+
+    #[test]
+    fn pausing_stops_the_clock() {
+        let mut e = BreakEngine::new();
+        e.paused = true;
+        e.last_micro_s = MICRO_INTERVAL_S;
+        assert!(e.tick_focus(DayPhase::Day).is_none());
+        assert_eq!(e.state, EngineState::Paused);
     }
 }
