@@ -39,4 +39,4 @@ Demos are drawn live on canvas, in `src/components/DemoFigure.tsx`: a teal (`#4f
 
 ## Location pictures
 
-Eight 2400 x 1340 JPEGs at quality 88 in `src/assets/world/`, 3.7 MB in all: valley (morning, dusk, night), ridge, lake, terrace, sanctum and study. They were produced with Nano Banana 2.1 at 2K before the build. They are mapped by `src/world/plates.ts`.
+Eight 2400 x 1340 JPEGs at quality 88 in `src/assets/world/`, 3.7 MB in all: valley (morning, dusk, night), ridge, lake, terrace, sanctum and study. They are mapped by `src/world/plates.ts`.

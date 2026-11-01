@@ -82,7 +82,7 @@ More detail is in [docs/USER_GUIDE.md](docs/USER_GUIDE.md), [docs/ARCHITECTURE.m
 
 ## Built with
 
-Tauri 2, WebView2, React, Tailwind CSS, Framer Motion, Radix UI, SQLite (`rusqlite`) and `rodio`. Type is Marcellus and Manrope. The voice and most sounds were produced with ElevenLabs, and the eight location pictures with Nano Banana 2.1, before the build. They ship as plain files, so the app itself stays offline. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Tauri 2, WebView2, React, Tailwind CSS, Framer Motion, Radix UI, SQLite (`rusqlite`) and `rodio`. Type is Marcellus and Manrope. The voice, most sounds and the eight location pictures were produced before the build and ship as plain files, so the app itself stays offline. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Screenshots
 
