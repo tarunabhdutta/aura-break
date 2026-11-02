@@ -12,10 +12,10 @@
 #  Usage (after .\build_installer.ps1 has compiled the app at least once,
 #  or run the cargo/pnpm build steps yourself):
 #      .\make_portable.ps1
-#      .\make_portable.ps1 -Version 1.1.0
+#      .\make_portable.ps1 -Version 1.2.0
 # ============================================================================
 [CmdletBinding()]
-param([string]$Version = "1.1.0")
+param([string]$Version = "1.2.0")
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 

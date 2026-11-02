@@ -6,6 +6,7 @@
 // channel (the Sender IS Send + Sync, so that is what we expose globally).
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
@@ -22,6 +23,9 @@ enum AudioCmd {
 }
 
 static TX: OnceLock<Sender<AudioCmd>> = OnceLock::new();
+/// The dashboard wants the valley theme, and a break or a preview is not using the background.
+static VALLEY: AtomicBool = AtomicBool::new(false);
+static IN_USE: AtomicBool = AtomicBool::new(false);
 
 fn sender() -> &'static Sender<AudioCmd> {
     TX.get_or_init(|| {
@@ -176,8 +180,24 @@ pub fn stop_voice() {
 
 /// Start (or swap, or with `None` stop) the looping ambient track.
 pub fn set_ambient(app: &AppHandle, name: Option<&str>) {
+    IN_USE.store(name.is_some(), Ordering::SeqCst);
+    // With nothing else playing, the dashboard's valley theme comes back.
+    let name = name.or(if VALLEY.load(Ordering::SeqCst) { Some("valley_theme") } else { None });
     let path = match (name, assets(app)) {
         (Some(n), Some(dir)) if safe(n) => Some(dir.join("ambient").join(format!("{n}.ogg"))),
+        _ => None,
+    };
+    let _ = sender().send(AudioCmd::Ambient(path));
+}
+
+/// The dashboard asks for the valley theme while it is on screen. A break's own background wins.
+pub fn set_valley(app: &AppHandle, on: bool) {
+    VALLEY.store(on, Ordering::SeqCst);
+    if IN_USE.load(Ordering::SeqCst) {
+        return;
+    }
+    let path = match (on, assets(app)) {
+        (true, Some(dir)) => Some(dir.join("ambient").join("valley_theme.ogg")),
         _ => None,
     };
     let _ = sender().send(AudioCmd::Ambient(path));
@@ -217,6 +237,17 @@ mod tests {
             }
         }
         assert!(count > 30, "only {count} audio files found");
+    }
+
+    // Every background the app chooses by itself must exist as a file.
+    #[test]
+    fn every_auto_background_exists() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets").join("ambient");
+        for p in crate::content::PACK.iter() {
+            let name = crate::content::auto_ambient(p);
+            assert!(root.join(format!("{name}.ogg")).exists(), "{} needs {name}", p.id);
+        }
+        assert!(root.join("valley_theme.ogg").exists());
     }
 
     // Every protocol must point at a voice file that really exists.

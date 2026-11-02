@@ -21,7 +21,7 @@ export default function Settings() {
     const on = !previewing;
     setPreviewing(on);
     const choice = settings.ambient ?? "auto";
-    const name = choice === "auto" ? "rain" : choice === "none" ? null : choice;
+    const name = choice === "auto" ? "valley_lake" : choice === "none" ? null : choice;
     api.previewAmbient(on ? name : null);
   }
 
@@ -105,10 +105,13 @@ export default function Settings() {
                   onToggle={(v) => set("voice_on", v ? "on" : "off")} />
                 <Level label="Voice volume" value={settings.voice_volume ?? "1.0"}
                   onChange={(v) => set("voice_volume", v)} />
+                <Toggle label="Valley music on the dashboard" on={settings.valley_music === "on"}
+                  onToggle={(v) => set("valley_music", v ? "on" : "off")} />
                 <div className="glass p-4">
                   <div className="text-white">Background</div>
                   <div className="mt-2.5 grid grid-cols-5 gap-2">
-                    {[["auto", "Auto (fits each break)"], ["none", "Silence"], ["rain", "Rain"],
+                    {[["auto", "Auto (fits each break)"], ["none", "Silence"], ["valley_ridge", "Valley ridge"],
+                      ["valley_lake", "Valley lake"], ["valley_terrace", "Valley terrace"], ["rain", "Rain"],
                       ["river", "River"], ["forest", "Forest"], ["tanpura", "Tanpura"], ["lofi", "Lo-fi"],
                       ["binaural_focus", "Binaural: focus"], ["binaural_recovery", "Binaural: recovery"],
                       ["binaural_rest", "Binaural: rest"]].map(([v, text]) => {

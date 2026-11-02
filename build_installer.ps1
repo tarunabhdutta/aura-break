@@ -6,7 +6,7 @@
 # ============================================================================
 [CmdletBinding()]
 param(
-    [string]$Version = "1.1.0",
+    [string]$Version = "1.2.0",
     [switch]$SkipSign,
     [string]$CertPath     = $env:AURABREAK_CERT_PATH,      # [CERT_PATH]
     [string]$CertPassword = $env:AURABREAK_CERT_PASSWORD,  # [CERT_PASSWORD]

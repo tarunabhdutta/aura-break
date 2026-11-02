@@ -6,7 +6,7 @@ AURA BREAK is an offline break coach for Windows. It watches your work rhythm th
 
 It is for people who sit at a PC for long creative sessions.
 
-Every break is spoken: 35 guided voice sessions and prompts, four chimes and eight background tracks ship inside the app, and every movement has an animated demo. It never uses a camera.
+Every break is spoken: 35 guided voice sessions and prompts, four chimes and twelve background tracks ship inside the app, and every movement has an animated demo. It never uses a camera.
 
 The whole app is one living valley. Aura, a small water spirit, guides you. Each kind of break happens in its own place: the Far Ridge for eyes, the Lotus Lake for breath, the Cedar Terrace for movement and the Lamp Sanctum for meditation. Every break you finish lights a lantern over the valley, and nothing is ever taken away for a break you miss.
 
@@ -24,7 +24,7 @@ The whole app is one living valley. Aura, a small water spirit, guides you. Each
 - **Flow guard:** non-urgent breaks wait while you work full-screen in a creative application. Eye and lower-back breaks are not delayed.
 - **Render detection:** when a known render program (Media Encoder, Premiere, After Effects, Resolve, Blender, ffmpeg and others) runs with CPU or GPU busy for two minutes, the wait becomes a longer recovery session. GPU load is read on NVIDIA cards through NVML. Other PCs use CPU load only.
 - **Sessions:** 22 guided eye drills, breathing patterns, movements and meditations, chosen for you in rotation or started by hand. Lower-back mode removes poses marked unsafe for it.
-- **Sound:** spoken guidance with the background dipping under the voice. Backgrounds are rain, river, forest, tanpura, lo-fi and three binaural tracks, and Auto picks one to fit each break. Settings has volumes, an off switch and a preview.
+- **Sound:** spoken guidance with the background dipping under the voice. Backgrounds are three valley music beds (ridge, lake, terrace), rain, river, forest, tanpura, lo-fi and three binaural tracks, and Auto picks one to fit each break. A valley theme can also play quietly on the dashboard, and it is off until you switch it on. Settings has volumes, an off switch and a preview.
 - **Daily anchors:** breakfast, lunch, dinner and a yoga class, each with a chime, a spoken reminder and a card to mark it done. You can move each within its window, but you cannot delete it.
 - **Wind-down:** calmer breaks from the wind-down start time, and a warm-screen suggestion after sunset based on an approximate location.
 - **Strain Index:** a score of how far today's typing and mouse rhythm deviates from your own 7-day baseline. It reads timing and counts only, never what you type.
@@ -50,9 +50,9 @@ No prebuilt installer is published yet, so build from source.
    ```
 
    `fetch_redist.ps1` downloads the Microsoft WebView2 and Visual C++ redistributables (about 240 MB) into `installer\redist\`. They are too large for this repository and are not committed. The script checks their size and Microsoft signature. See [installer/PREREQUISITES.txt](installer/PREREQUISITES.txt).
-4. Run `dist\AuraBreak_Setup_v1.1.0_offline.exe`.
+4. Run `dist\AuraBreak_Setup_v1.2.0_offline.exe`.
 
-**Portable instead:** after building, run `.\make_portable.ps1`. It creates `dist\AuraBreak_Portable_v1.1.0.zip`. Unzip it anywhere and double-click `Start AURA BREAK.bat`. Data stays in the folder's `data` subfolder.
+**Portable instead:** after building, run `.\make_portable.ps1`. It creates `dist\AuraBreak_Portable_v1.2.0.zip`. Unzip it anywhere and double-click `Start AURA BREAK.bat`. Data stays in the folder's `data` subfolder.
 
 **Development run:** `pnpm tauri dev`.
 

@@ -28,6 +28,8 @@ Masters are named `sfx_<name>__t<take>.mp3`. `build_audio.py` measures each take
 | `cues/chime_up.wav` | Session complete |
 | `cues/chime_soft.wav` | Wind-down, meals, yoga |
 | `ambient/rain, forest, river` | Nature backgrounds. Steady hums are notched out, and each is crossfaded into a seamless loop |
+| `ambient/valley_ridge, valley_lake, valley_terrace` | Music beds for eye, breath and movement breaks. Each is the steadiest stretch of a longer take, crossfaded into a seamless loop by `build_music.py` |
+| `ambient/valley_theme` | The dashboard's valley theme. It keeps its whole length and is crossfaded into a loop by `build_music.py` |
 | `ambient/tanpura, lofi` | Tonal backgrounds, crossfaded into a seamless loop |
 | `ambient/binaural_focus, recovery, rest` | 14, 7 and 3 Hz beats, synthesised by `build_audio.py` as exact cycles |
 

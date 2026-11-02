@@ -100,6 +100,7 @@ pub fn run() {
             ipc::finish_session_audio,
             ipc::play_word,
             ipc::preview_ambient,
+            ipc::set_valley_music,
             ipc::anchor_done,
             ipc::close_anchor,
             ipc::recalibrate_strain,

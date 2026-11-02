@@ -191,9 +191,9 @@ pub fn auto_ambient(p: &Protocol) -> &'static str {
         "breath.coherent" => "binaural_recovery",
         "breath.kapalabhati" => "binaural_focus",
         _ => match p.category {
-            Category::Eye => "forest",
-            Category::Breath => "rain",
-            Category::Move => "lofi",
+            Category::Eye => "valley_ridge",
+            Category::Breath => "valley_lake",
+            Category::Move => "valley_terrace",
             Category::Meditation => "tanpura",
         },
     }

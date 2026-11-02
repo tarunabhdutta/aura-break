@@ -46,7 +46,7 @@ impl Db {
             "DELETE FROM settings WHERE key IN ('tier2_webcam','voice');
              INSERT OR IGNORE INTO settings(key,value) VALUES
                 ('voice_on','on'), ('ambient','auto'),
-                ('voice_volume','1.0'), ('ambient_volume','0.4');",
+                ('voice_volume','1.0'), ('ambient_volume','0.4'), ('valley_music','off');",
         )?;
         Ok(())
     }

@@ -88,6 +88,7 @@ Open the dashboard, then Settings.
 - **Spoken guidance:** on or off.
 - **Voice volume** and **Background volume**.
 - **Background:** Auto fits each break. You can also choose Silence or one track for all breaks. **Hear background** and **Hear voice** let you test them. The binaural tracks work best on headphones.
+- **Valley music on the dashboard:** off by default. Switch it on to hear a quiet valley theme while the dashboard is open. It stops when you close the window to the tray, and a break's own background takes over during a break.
 
 **Sensing**
 

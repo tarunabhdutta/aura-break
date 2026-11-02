@@ -155,6 +155,14 @@ pub fn preview_ambient(app: AppHandle, name: Option<String>) -> R<Value> {
     Ok(json!({ "ok": true }))
 }
 
+/// The dashboard plays the valley theme while it is on screen, if the user switched it on.
+#[tauri::command]
+pub fn set_valley_music(app: AppHandle, state: State<AppState>, on: bool) -> R<Value> {
+    let enabled = state.db.lock().get_setting("valley_music").as_deref() == Some("on");
+    audio_player::set_valley(&app, on && enabled);
+    Ok(json!({ "ok": true }))
+}
+
 // ---- meal + yoga cards --------------------------------------------------
 #[tauri::command(async)]
 pub fn anchor_done(app: AppHandle, state: State<AppState>, kind: String) -> R<Value> {

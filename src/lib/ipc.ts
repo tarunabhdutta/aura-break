@@ -81,6 +81,7 @@ export const api = {
   finishSessionAudio: () => invoke("finish_session_audio"),
   playWord: (word: string) => invoke("play_word", { word }),
   previewAmbient: (name: string | null) => invoke("preview_ambient", { name }),
+  setValleyMusic: (on: boolean) => invoke("set_valley_music", { on }),
   anchorDone: (kind: string) => invoke("anchor_done", { kind }),
   closeAnchor: () => invoke("close_anchor"),
   logManualBreak: (label: string, start?: string, end?: string) =>

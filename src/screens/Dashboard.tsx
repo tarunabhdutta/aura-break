@@ -28,6 +28,12 @@ export default function Dashboard() {
     return () => { un.then((u) => u()); };
   }, []);
 
+  // The valley theme plays while the dashboard is on screen, if it is switched on in Settings.
+  useEffect(() => {
+    api.setValleyMusic(true).catch(() => {});
+    return () => { api.setValleyMusic(false).catch(() => {}); };
+  }, []);
+
   useEffect(() => {
     api.getSettings().then((s) => setWarmScreen(s.warm_screen_auto !== "off"));
     api.getJourney().then(setJourney).catch(() => {});
