@@ -4,6 +4,8 @@ AURA BREAK is by Tarunabh Dutta. It is built on the open-source components liste
 
 The tables come from `pnpm-lock.yaml`, `Cargo.lock` and each package's metadata. Where a package offers a choice such as `MIT OR Apache-2.0`, AURA BREAK uses it under a permissive option. MPL-2.0 crates (`cssparser`, `cssparser-macros`, `dtoa-short`, `option-ext`, `selectors`) are used unmodified.
 
+The Android build also uses Capacitor (core, android, app and local-notifications, MIT licence, Copyright (c) Ionic) and the AndroidX libraries (Apache-2.0).
+
 ## External components, not in this repository
 
 - **Microsoft Edge WebView2 Runtime and Microsoft Visual C++ Redistributable:** downloaded by `scripts/fetch_redist.ps1` and embedded in the offline installer. Microsoft's licence terms apply, and the NSIS script installs them unchanged.

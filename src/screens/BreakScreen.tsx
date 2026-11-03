@@ -90,10 +90,10 @@ export default function BreakScreen({ query }: { query: URLSearchParams }) {
   return (
     <Page>
       <Scene plate={realm.plate} pull={protocol.id === "eye.202020"} shade="deep">
-        <div className="relative h-full w-full flex flex-col items-center px-10 pt-7 pb-6">
+        <div className="relative h-full w-full flex flex-col items-center px-4 sm:px-10 pt-[max(env(safe-area-inset-top),20px)] sm:pt-7 pb-[max(env(safe-area-inset-bottom),20px)] sm:pb-6">
           <motion.div className="text-center" initial={{ opacity: 0, y: -14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9 }}>
             <div className="text-xs uppercase tracking-[0.35em] text-amber-200/90">{realm.place}</div>
-            <h1 className="mt-1 font-display text-4xl tracking-wide text-white drop-shadow-lg">{protocol.name}</h1>
+            <h1 className="mt-1 font-display text-3xl sm:text-4xl tracking-wide text-white drop-shadow-lg">{protocol.name}</h1>
             {!done && <p className="mx-auto mt-2 max-w-2xl text-sm leading-snug text-white/80 drop-shadow">{protocol.mechanism}</p>}
           </motion.div>
 
@@ -109,7 +109,7 @@ export default function BreakScreen({ query }: { query: URLSearchParams }) {
                       onWord={(w) => api.playWord(w)}
                     />
                   ) : (
-                    <div className="w-[min(50vh,500px)] h-[min(50vh,500px)]">
+                    <div className="w-[min(50vh,88vw,500px)] h-[min(50vh,88vw,500px)]">
                       <DemoFigure name={protocol.demo_asset} />
                     </div>
                   )}
@@ -140,7 +140,7 @@ export default function BreakScreen({ query }: { query: URLSearchParams }) {
             {!done ? (
               <GhostButton onClick={skip}>Skip</GhostButton>
             ) : (
-              <motion.div className="flex items-center gap-4" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4, duration: 0.7 }}>
+              <motion.div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4, duration: 0.7 }}>
                 <AuraWisp size={92} mood="happy" />
                 <div className="flex flex-col items-center gap-2">
                   <p className="font-display text-xl text-white">Did that help?</p>

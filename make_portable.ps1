@@ -74,3 +74,5 @@ Write-Host "Folder : $portable"
 Write-Host "Zip    : $zip"
 Write-Host "SHA-256: $hash"
 Write-Host "Copy the folder to any USB/SSD and double-click 'Start AURA BREAK.bat'."
+
+& (Join-Path $PSScriptRoot "scripts\deliver_installers.ps1") -Version $Version

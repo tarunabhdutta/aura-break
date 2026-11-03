@@ -8,12 +8,13 @@
 param(
     [string]$Version = "1.2.0",
     [switch]$SkipSign,
+    [switch]$Advanced,   # also build the wizard installer with options (portable, restore, clean reinstall)
     [string]$CertPath     = $env:AURABREAK_CERT_PATH,      # [CERT_PATH]
     [string]$CertPassword = $env:AURABREAK_CERT_PASSWORD,  # [CERT_PASSWORD]
     [string]$TimestampUrl = "http://timestamp.digicert.com" # [TIMESTAMP_URL]
 )
 
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"   # native tools print progress on stderr; each step checks its exit code
 $root      = $PSScriptRoot
 $installer = Join-Path $root "installer"
 $staging   = Join-Path $root "installer\stage"
@@ -48,7 +49,9 @@ foreach ($f in $needRedist) {
 Write-Host "[1/6] Building React frontend..." -ForegroundColor Yellow
 Push-Location $root
 pnpm install --frozen-lockfile
+if ($LASTEXITCODE -ne 0) { Pop-Location; throw "pnpm install failed" }
 pnpm build
+if ($LASTEXITCODE -ne 0) { Pop-Location; throw "front-end build failed" }
 Pop-Location
 
 # ---- 2. Rust core (release, x64) ------------------------------------------
@@ -56,6 +59,7 @@ Write-Host "[2/6] Compiling Rust core (release)..." -ForegroundColor Yellow
 Push-Location (Join-Path $root "src-tauri")
 # custom-protocol makes the app load its bundled front end, not the dev server
 cargo build --release --target x86_64-pc-windows-msvc --features tauri/custom-protocol
+if ($LASTEXITCODE -ne 0) { Pop-Location; throw "cargo build failed" }
 Pop-Location
 
 # ---- 3. Stage payload ------------------------------------------------------
@@ -69,6 +73,7 @@ Copy-Item (Join-Path $root "src-tauri\assets")     (Join-Path $staging "assets")
 Copy-Item (Join-Path $root "src-tauri\migrations") (Join-Path $staging "migrations") -Recurse
 Copy-Item (Join-Path $installer "license.txt")     (Join-Path $staging "license.txt")
 Copy-Item (Join-Path $installer "aura-break.nsi")  (Join-Path $staging "aura-break.nsi")
+Copy-Item (Join-Path $installer "aura-break-oneclick.nsi") (Join-Path $staging "aura-break-oneclick.nsi")
 Copy-Item $redist                               (Join-Path $staging "redist") -Recurse
 # WebView2Loader.dll ships beside the exe (Tauri build emits it).
 $loader = Join-Path $root "src-tauri\target\x86_64-pc-windows-msvc\release\WebView2Loader.dll"
@@ -93,12 +98,18 @@ try {
 
 $iconFile = Join-Path $root "src-tauri\icons\icon.ico"
 Push-Location $staging
+# The one-click installer is the main one: double-click, no questions.
 makensis "/DVERSION=$Version" "/DBUILD_DATE=$buildDate" "/DGIT_SHA=$gitSha" `
-         "/DOUTDIR=$dist" "/DICONFILE=$iconFile" (Join-Path $staging "aura-break.nsi")
-if ($LASTEXITCODE -ne 0) { Pop-Location; throw "makensis failed" }
+         "/DOUTDIR=$dist" "/DICONFILE=$iconFile" (Join-Path $staging "aura-break-oneclick.nsi")
+if ($LASTEXITCODE -ne 0) { Pop-Location; throw "makensis failed (one-click)" }
+if ($Advanced) {
+    makensis "/DVERSION=$Version" "/DBUILD_DATE=$buildDate" "/DGIT_SHA=$gitSha" `
+             "/DOUTDIR=$dist" "/DICONFILE=$iconFile" (Join-Path $staging "aura-break.nsi")
+    if ($LASTEXITCODE -ne 0) { Pop-Location; throw "makensis failed (advanced)" }
+}
 Pop-Location
 
-$output = Join-Path $dist "AuraBreak_Setup_v${Version}_offline.exe"
+$output = Join-Path $dist "AuraBreak_OneClick_Installer_v${Version}.exe"
 if (-not (Test-Path $output)) { throw "Installer not produced at $output" }
 
 # ---- 6. Code signing (optional) + SHA-256 of the installer -----------------
@@ -112,10 +123,11 @@ if (-not $SkipSign -and $CertPath -and (Test-Path $CertPath)) {
 }
 
 $hash = (Get-FileHash $output -Algorithm SHA256).Hash
-$hash | Out-File (Join-Path $dist "AuraBreak_Setup_v${Version}_offline.exe.sha256") -Encoding ascii
+$hash | Out-File (Join-Path $dist "AuraBreak_OneClick_Installer_v${Version}.exe.sha256") -Encoding ascii
+& (Join-Path $root "scripts\deliver_installers.ps1") -Version $Version
 
 Write-Host ""
 Write-Host "=== BUILD COMPLETE ===" -ForegroundColor Green
 Write-Host "Installer : $output"
 Write-Host "SHA-256   : $hash"
-Write-Host "Copy the .exe to your backup drive - it is fully self-contained."
+Write-Host "The installer is also in: INSTALL AURA BREAK - one-click installers\"

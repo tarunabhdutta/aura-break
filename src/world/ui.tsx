@@ -31,10 +31,10 @@ export function Page({ children, className = "" }: { children: ReactNode; classN
 
 export function BackBar({ title, sub, right }: { title: string; sub?: string; right?: ReactNode }) {
   return (
-    <header className="flex items-center gap-5 px-8 pt-6">
+    <header className="flex items-center gap-3 sm:gap-5 px-4 sm:px-8 pt-[max(env(safe-area-inset-top),16px)] sm:pt-6">
       <button onClick={() => (window.location.hash = "#/dashboard")} className="btn-ghost text-sm">← Back</button>
       <div>
-        <h1 className="font-display text-3xl tracking-wide text-white drop-shadow">{title}</h1>
+        <h1 className="font-display text-2xl sm:text-3xl tracking-wide text-white drop-shadow">{title}</h1>
         {sub && <p className="text-sm text-white/70">{sub}</p>}
       </div>
       <div className="ml-auto">{right}</div>

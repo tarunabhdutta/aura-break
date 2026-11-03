@@ -30,20 +30,20 @@ export default function Library({ query }: { query: URLSearchParams }) {
       <Scene plate={realm.plate} shade="deep">
         <div className="h-full flex flex-col">
           <BackBar title={realm.place} sub={realm.line} />
-          <nav className="mt-4 flex gap-2.5 px-8" role="tablist">
+          <nav className="mt-4 flex gap-2 sm:gap-2.5 px-4 sm:px-8" role="tablist">
             {REALMS.map((r) => (
               <button key={r.category} role="tab" aria-selected={r.category === category}
                 onClick={() => setCategory(r.category)}
                 className={`realm-tab ${r.category === category ? "is-active" : ""}`}>
                 <img src={PLATES[r.plate]} alt="" className="absolute inset-0 h-full w-full object-cover" />
                 <span className="absolute inset-0 bg-black/45" />
-                <span className="relative font-display text-base text-white">{r.title}</span>
+                <span className="relative font-display text-[13px] sm:text-base text-white">{r.title}</span>
               </button>
             ))}
           </nav>
-          <div className="mt-4 flex-1 min-h-0 overflow-y-auto px-8 pb-8">
+          <div className="mt-4 flex-1 min-h-0 overflow-y-auto px-4 sm:px-8 pb-8">
             <AnimatePresence mode="wait">
-              <motion.div key={category} className="grid grid-cols-2 gap-3 lg:grid-cols-3"
+              <motion.div key={category} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
                 initial="hide" animate="show" exit={{ opacity: 0, transition: { duration: 0.15 } }}
                 variants={{ show: { transition: { staggerChildren: 0.05 } } }}>
                 {pack.filter((p) => p.category === category).map((p) => (

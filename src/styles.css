@@ -318,3 +318,12 @@ html[data-motion="calm"] .hud-card { animation: none; }
 
 ::-webkit-scrollbar { width: 8px; }
 ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 4px; }
+
+/* ---- the phone ---- */
+.hotspot-label-compact { bottom: 14px; padding: 0.22rem 0.5rem; border-radius: 9px; }
+@media (max-width: 640px) {
+  .row { flex-wrap: wrap; }
+  .sound-tile { min-height: 62px; }
+}
+html[data-mobile] body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+html[data-mobile] .hotspot:hover .hotspot-label { transform: none; }

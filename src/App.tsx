@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { MotionConfig } from "framer-motion";
 import Dashboard from "./screens/Dashboard";
 import BreakScreen from "./screens/BreakScreen";
@@ -10,6 +10,11 @@ import LogBreak from "./screens/LogBreak";
 import DemoSheet from "./screens/DemoSheet";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, on } from "./lib/ipc";
+import { MOBILE } from "./mobile/flag";
+
+// The phone build swaps these in; the desktop build never contains them.
+const MobileDashboard = MOBILE ? lazy(() => import("./mobile/MobileDashboard")) : null;
+const PromptSheet = MOBILE ? lazy(() => import("./mobile/PromptSheet")) : null;
 
 // Lightweight hash router — Tauri opens windows at index.html#/route.
 function useHashRoute() {
@@ -54,7 +59,12 @@ export default function App() {
   const awake = useWindowAwake();
   if (!awake) return <div className="h-full bg-hud-bg" />;
 
-  return <MotionConfig reducedMotion="user"><Route path={path} query={query} /></MotionConfig>;
+  return (
+    <MotionConfig reducedMotion="user">
+      <Route path={path} query={query} />
+      {PromptSheet && <Suspense fallback={null}><PromptSheet /></Suspense>}
+    </MotionConfig>
+  );
 }
 
 // The main window spends most of its life hidden in the tray, and a hidden webview keeps
@@ -81,6 +91,7 @@ function Route({ path, query }: { path: string; query: URLSearchParams }) {
   if (path === "/library") return <Library query={query} />;
   if (path === "/log-break") return <LogBreak />;
   if (import.meta.env.DEV && path === "/demo-sheet") return <DemoSheet />;
+  if (MobileDashboard) return <Suspense fallback={<div className="h-full bg-hud-bg" />}><MobileDashboard /></Suspense>;
   return <Dashboard />;
 }
 

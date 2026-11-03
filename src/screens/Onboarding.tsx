@@ -5,6 +5,7 @@ import Scene from "../world/Scene";
 import AuraWisp, { type Mood } from "../world/AuraWisp";
 import { Glass, GhostButton, GlowButton, LanternIcon, Page } from "../world/ui";
 import { REALMS, type PlateName } from "../world/plates";
+import { MOBILE } from "../mobile/flag";
 
 // 5-minute, 7-card onboarding: a walk through the valley with Aura. Card 3 captures physical
 // limitations — flagging "lower back / slip disc" prunes loaded-flexion poses.
@@ -39,6 +40,7 @@ export default function Onboarding() {
   async function finish() {
     await api.updateSetting("intensity", intensity);
     await api.updateSetting("limitations", JSON.stringify(limitations));
+    if (MOBILE) await (await import("../mobile/notify")).askPermission();
     await api.updateSetting("onboarded", "true");
     window.location.hash = "#/dashboard";
   }
@@ -46,8 +48,8 @@ export default function Onboarding() {
   return (
     <Page>
       <Scene plate={card.plate}>
-        <div className="h-full flex flex-col items-center justify-center p-8">
-          <Glass className="relative w-[640px] max-w-full p-7">
+        <div className="h-full overflow-y-auto flex flex-col items-center justify-center p-3 sm:p-8">
+          <Glass className="relative w-[640px] max-w-full p-4 sm:p-7">
             <div className="flex items-center gap-1.5" aria-label={`Step ${step + 1} of ${CARDS.length}`}>
               {CARDS.map((_, i) => <LanternIcon key={i} size={11} lit={i <= step} />)}
               <span className="ml-2 text-xs text-white/60">Step {step + 1} of {CARDS.length}</span>
@@ -57,21 +59,21 @@ export default function Onboarding() {
               <motion.div key={card.id} className="flex gap-3 min-h-[250px]"
                 initial={{ opacity: 0, x: 26 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -26 }}
                 transition={{ duration: 0.38, ease: "easeOut" }}>
-                {card.id !== "style" && <AuraWisp size={110} mood={card.mood} className="-ml-3 mt-2" />}
+                {card.id !== "style" && <AuraWisp size={110} mood={card.mood} className="-ml-3 mt-2 hidden sm:block" />}
                 <div className="flex-1 min-w-0">
                   {card.id === "welcome" && (
                     <Section title="Welcome to AURA BREAK">
                       <p>A quiet coach for long creative days. 100% offline — nothing you
-                        do here ever leaves this machine. No account, no cloud, no internet.</p>
+                        do here ever leaves this {MOBILE ? "phone" : "machine"}. No account, no cloud, no internet.</p>
                       <p className="mt-2 text-white/70">I am Aura. I live in this valley, and I will bring you here when it is time to rest.</p>
                     </Section>
                   )}
 
                   {card.id === "day" && (
                     <Section title="Your day">
-                      <p className="text-white/80">Work hours, meal times, and your daily
-                        yoga class are set up as editable anchors on the next screens and
-                        in Settings. You can move them — but the app keeps them in your day.</p>
+                      <p className="text-white/80">{MOBILE
+                        ? "Your reminder hours and your meal times are set in Settings. Breaks only come during those hours, and you can move any of them."
+                        : "Work hours, meal times, and your daily yoga class are set up as editable anchors on the next screens and in Settings. You can move them — but the app keeps them in your day."}</p>
                     </Section>
                   )}
 
@@ -133,19 +135,25 @@ export default function Onboarding() {
                   )}
 
                   {card.id === "sensing" && (
-                    <Section title="How AURA BREAK senses fatigue">
-                      <p className="text-white/80">AURA BREAK reads keystroke and mouse
-                        <b className="text-white"> timing and counts only — never what you type.</b> It never
-                        uses a camera. You can turn this sensing off in Settings.</p>
-                      <Rhythm />
+                    <Section title={MOBILE ? "How reminders work" : "How AURA BREAK senses fatigue"}>
+                      {MOBILE ? (
+                        <p className="text-white/80">AURA BREAK counts the minutes and reminds you when a break is due, even
+                          when the app is closed. <b className="text-white">It never reads what you type, and it never uses
+                          the camera or the microphone.</b> You can turn reminders off in Settings.</p>
+                      ) : (<>
+                        <p className="text-white/80">AURA BREAK reads keystroke and mouse
+                          <b className="text-white"> timing and counts only — never what you type.</b> It never
+                          uses a camera. You can turn this sensing off in Settings.</p>
+                        <Rhythm />
+                      </>)}
                     </Section>
                   )}
 
                   {card.id === "cycle" && (
                     <Section title="You're set">
-                      <p className="text-white/80">A break comes after 52 minutes of focus,
-                        with a short eye break every 20. A calm voice talks you through each
-                        one. You can change the cycle, voice and background in Settings.</p>
+                      <p className="text-white/80">{MOBILE
+                        ? "A reminder comes every 52 minutes during your day. A calm voice talks you through each break. You can change the cycle, voice and background in Settings."
+                        : "A break comes after 52 minutes of focus, with a short eye break every 20. A calm voice talks you through each one. You can change the cycle, voice and background in Settings."}</p>
                     </Section>
                   )}
                 </div>
@@ -170,7 +178,7 @@ export default function Onboarding() {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="mt-3">
-      <h2 className="font-display text-3xl text-white mb-3">{title}</h2>
+      <h2 className="font-display text-2xl sm:text-3xl text-white mb-3">{title}</h2>
       <div className="leading-relaxed text-white/90">{children}</div>
     </div>
   );

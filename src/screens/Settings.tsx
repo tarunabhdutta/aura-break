@@ -3,6 +3,7 @@ import * as Tabs from "@radix-ui/react-tabs";
 import { motion } from "framer-motion";
 import { api, minToHHMM, type RoutineAnchor } from "../lib/ipc";
 import Scene from "../world/Scene";
+import { MOBILE } from "../mobile/flag";
 import { BackBar, GlowButton, LanternToggle, Page } from "../world/ui";
 
 // Settings — the study in the valley. Includes the editable-but-mandatory routine anchors.
@@ -44,18 +45,19 @@ export default function Settings() {
         <div className="h-full flex flex-col">
           <BackBar title="Settings" sub="Your day, your sound, your data." />
           <Tabs.Root defaultValue="schedule" className="mt-4 flex-1 min-h-0 flex flex-col">
-            <Tabs.List className="flex gap-2 px-8">
-              {["schedule", "sound", "sensing", "circadian", "privacy", "motion"].map((t) => (
-                <Tabs.Trigger key={t} value={t} className="tab-pill capitalize">{t}</Tabs.Trigger>
+            <Tabs.List className="flex gap-2 px-4 sm:px-8 overflow-x-auto pb-1">
+              {(MOBILE ? ["schedule", "sound", "circadian", "privacy", "motion"] : ["schedule", "sound", "sensing", "circadian", "privacy", "motion"]).map((t) => (
+                <Tabs.Trigger key={t} value={t} className="tab-pill capitalize shrink-0">{t}</Tabs.Trigger>
               ))}
             </Tabs.List>
 
-            <div className="mt-4 flex-1 min-h-0 overflow-y-auto px-8 pb-8 max-w-[860px] w-full">
+            <div className="mt-4 flex-1 min-h-0 overflow-y-auto px-4 sm:px-8 pb-8 max-w-[860px] w-full">
               {/* --- Schedule: mandatory routine anchors --- */}
               <Tabs.Content value="schedule" className="space-y-3">
                 <p className="text-white/75 text-sm">
-                  Meals and your yoga class are <b className="text-white">mandatory</b> — you can move the
-                  time within its allowed window, but the app keeps them in your day.
+                  {MOBILE ? "Meals and stretch time each send one reminder a day. You can move the time within its allowed window."
+                    : <>Meals and your yoga class are <b className="text-white">mandatory</b> — you can move the
+                  time within its allowed window, but the app keeps them in your day.</>}
                 </p>
                 <SunArc anchors={anchors} />
                 {anchors.map((a) => (
@@ -85,15 +87,17 @@ export default function Settings() {
                     />
                   </div>
                 ))}
-                <GlowButton onClick={() => api.confirmYogaClass()} className="text-sm">
+                {!MOBILE && <GlowButton onClick={() => api.confirmYogaClass()} className="text-sm">
                   Start today's yoga class (1 h)
-                </GlowButton>
+                </GlowButton>}
                 <Choice label="Focus cycle" value={settings.cycle_mode ?? "52_17"}
                   onChange={(v) => set("cycle_mode", v)}
                   options={[["25_5", "25 min focus"], ["52_17", "52 min focus"], ["90_20", "90 min focus"]]} />
-                <Toggle label="Lock the keyboard and mouse for 90 seconds after 4 unbroken hours, if I keep ignoring breaks"
+                {MOBILE && <Toggle label="Break reminders" on={settings.reminders !== "off"}
+                  onToggle={(v) => set("reminders", v ? "on" : "off")} />}
+                {!MOBILE && <Toggle label="Lock the keyboard and mouse for 90 seconds after 4 unbroken hours, if I keep ignoring breaks"
                   on={settings.lockout_enabled === "true"}
-                  onToggle={(v) => set("lockout_enabled", v ? "true" : "false")} />
+                  onToggle={(v) => set("lockout_enabled", v ? "true" : "false")} />}
               </Tabs.Content>
 
               {/* --- Sound --- */}
@@ -109,7 +113,7 @@ export default function Settings() {
                   onToggle={(v) => set("valley_music", v ? "on" : "off")} />
                 <div className="glass p-4">
                   <div className="text-white">Background</div>
-                  <div className="mt-2.5 grid grid-cols-5 gap-2">
+                  <div className="mt-2.5 grid grid-cols-2 sm:grid-cols-5 gap-2">
                     {[["auto", "Auto (fits each break)"], ["none", "Silence"], ["valley_ridge", "Valley ridge"],
                       ["valley_lake", "Valley lake"], ["valley_terrace", "Valley terrace"], ["rain", "Rain"],
                       ["river", "River"], ["forest", "Forest"], ["tanpura", "Tanpura"], ["lofi", "Lo-fi"],
@@ -166,10 +170,10 @@ export default function Settings() {
               {/* --- Privacy --- */}
               <Tabs.Content value="privacy" className="space-y-3 text-sm">
                 <p className="text-white/80">
-                  AURA BREAK has no network capability. All data lives in
-                  %APPDATA%/AuraBreak/data.sqlite on this machine only.
+                  {MOBILE ? "AURA BREAK collects nothing and sends nothing. Everything stays on this phone, and clearing the app's storage removes it."
+                    : "AURA BREAK has no network capability. All data lives in %APPDATA%/AuraBreak/data.sqlite on this machine only."}
                 </p>
-                <button onClick={() => api.exportData("csv")} className="btn-ghost">Export all data (CSV)</button>
+                {!MOBILE && <button onClick={() => api.exportData("csv")} className="btn-ghost">Export all data (CSV)</button>}
               </Tabs.Content>
 
               {/* --- Motion --- */}
@@ -180,7 +184,7 @@ export default function Settings() {
                     set("motion", v ? "full" : "calm");
                     document.documentElement.dataset.motion = v ? "full" : "calm";
                   }} />
-                <p className="text-white/60 text-xs">The app also follows the Windows setting that turns off animation effects.</p>
+                <p className="text-white/60 text-xs">{MOBILE ? "The app also follows the phone setting that turns off animations." : "The app also follows the Windows setting that turns off animation effects."}</p>
               </Tabs.Content>
             </div>
           </Tabs.Root>
@@ -261,7 +265,7 @@ function Level({ label, value, onChange }: { label: string; value: string; onCha
     <div className="glass row justify-between gap-6">
       <span className="text-white">{label}</span>
       <input type="range" min={0} max={1} step={0.05} defaultValue={value} key={value === undefined ? 0 : 1}
-        onChange={(e) => onChange(e.target.value)} className="w-56 accent-[#4fd1c5]" />
+        onChange={(e) => onChange(e.target.value)} className="w-40 sm:w-56 accent-[#4fd1c5]" />
     </div>
   );
 }

@@ -6,7 +6,14 @@ import path from "path";
 export default defineConfig({
   plugins: [react()],
   clearScreen: false,
-  resolve: { alias: { "@": path.resolve(__dirname, "src") } },
+  define: { "import.meta.env.VITE_MOBILE": '"0"' },
+  resolve: {
+    alias: [
+      // The phone build uses the real plugins (vite.mobile.config.ts). The desktop build never reaches them.
+      { find: /^@capacitor\/(core|app|local-notifications)$/, replacement: path.resolve(__dirname, "src/mobile/capacitor-stub.ts") },
+      { find: "@", replacement: path.resolve(__dirname, "src") },
+    ],
+  },
   server: { port: 1420, strictPort: true },
   build: {
     target: "es2022",

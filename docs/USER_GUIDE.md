@@ -112,9 +112,20 @@ Open the dashboard, then Settings.
 
 Close the app from the tray, then copy `%APPDATA%\AuraBreak\data.sqlite`. For the portable version, copy its `data` folder. To restore, close the app and copy the file back.
 
+## On your phone
+
+The Android version has the valley, all 22 voiced sessions with the music, lanterns and levels, and the day panel. It cannot read your typing, so it has no Strain Index and no flow guard. It reminds you every 52 minutes (or the cycle you choose) during your reminder hours instead.
+
+1. Copy the APK to the phone and open it. Allow installs from that source if Android asks, and choose Install anyway if Play Protect asks.
+2. Answer the seven cards and allow notifications.
+3. Tap a reminder to start that break. Tap **Start break now** on the valley for one at any time.
+4. In Settings, choose your reminder hours, the cycle, the voice and the background. **Break reminders** turns the reminders off.
+
+Update by installing the newer APK over the old one. Your lanterns and settings stay. Everything is kept on the phone, and nothing is sent anywhere.
+
 ## Reinstalling
 
-Running the installer over an existing copy offers three choices:
+Running the one-click installer over an existing copy upgrades it and keeps your data. The wizard installer (built with `-Advanced`) offers three choices:
 
 - **Upgrade:** installs the new version and keeps your data.
 - **Repair:** re-extracts app files and keeps your data.

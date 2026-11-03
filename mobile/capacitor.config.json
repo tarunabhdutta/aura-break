@@ -1,0 +1,19 @@
+{
+  "appId": "com.tdfilmstudio.aurabreak",
+  "appName": "AURA BREAK",
+  "webDir": "www",
+  "backgroundColor": "#0b0d10",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "adjustMarginsForEdgeToEdge": "force"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_aura",
+      "iconColor": "#4fd1c5"
+    }
+  }
+}

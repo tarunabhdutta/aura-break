@@ -69,6 +69,9 @@ dependency must be rejected.
    `allowed_hours` ending by 20 so the engine never offers them at night.
 4. Add VO + rebuild.
 
+## The phone build
+`npm run build:mobile` builds the same screens with the desktop core swapped for `src/mobile` (aliases in `vite.mobile.config.ts`, flag `VITE_MOBILE` in `.env.mobile`). `mobile\build_apk.ps1` then packs it into the Android shell with Capacitor and signs the APK. A new command added to `src/lib/ipc.ts` needs a matching entry in `src/mobile/backend.ts`.
+
 ## Adding an ambient track
 Add a master to `build_audio.py`, or drop a seamless-looping `.ogg` in
 `src-tauri/assets/ambient/` at −20 LUFS, and add its id to the ambient picker
