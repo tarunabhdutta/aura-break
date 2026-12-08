@@ -102,4 +102,4 @@ Tauri 2, WebView2, React, Tailwind CSS, Framer Motion, Radix UI, SQLite (`rusqli
 
 ## Licence
 
-Copyright (c) 2026 Tarunabh Dutta (TD Film Studio). All rights reserved. See [LICENSE](LICENSE). Third-party components keep their own licences.
+The code is open source under the [MIT licence](LICENSE). Audio, pictures, names and characters are not covered; see [ASSETS-LICENSE.md](ASSETS-LICENSE.md).

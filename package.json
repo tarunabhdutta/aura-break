@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.2.0",
   "author": "Tarunabh Dutta",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "description": "AURA BREAK \u2014 100% offline desktop wellness assistant",
   "type": "module",
   "scripts": {

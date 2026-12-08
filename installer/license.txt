@@ -1,12 +1,12 @@
 AURA BREAK
-Copyright (c) 2026 Tarunabh Dutta (TD Film Studio). All rights reserved.
+Copyright (c) 2026 Tarunabh Dutta (TD Film Studio). 
 
 This software runs entirely on your machine. It makes no internet
 connection at install time or at runtime, collects no telemetry, and
 requires no account or activation.
 
-No right to copy, modify, distribute, sublicense or sell this software
-is granted without prior written permission from the copyright holder.
+The source code is released under the MIT licence. Audio, pictures, names and
+characters remain all rights reserved; see ASSETS-LICENSE.md.
 
 Bundled third-party components keep their own licences; see
 THIRD_PARTY_NOTICES.md in the source repository.
