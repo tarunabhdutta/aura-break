@@ -51,6 +51,7 @@ pub struct BreakEngine {
     pub active_protocol: Option<String>,
     pub paused: bool,
     pub unlogged_focus_s: i64,   // focus time not yet written to the database
+    pub micro_s: i64,            // seconds between the short prompts; 0 = off
 }
 
 // 52/17 default cycle.
@@ -75,6 +76,20 @@ impl BreakEngine {
             active_protocol: None,
             paused: false,
             unlogged_focus_s: 0,
+            micro_s: MICRO_INTERVAL_S,
+        }
+    }
+
+    /// Seconds between the short prompts (eye drill or quick movement), from Settings. 0 turns them off.
+    pub fn set_micro(&mut self, minutes: i64) {
+        self.micro_s = minutes.max(0) * 60;
+    }
+
+    /// The interval in force. Test runs can shorten it to see an escalation in seconds.
+    fn micro_interval(&self) -> i64 {
+        match std::env::var("AURABREAK_TEST_MICRO_S").ok().and_then(|v| v.parse().ok()) {
+            Some(t) => t,
+            None => self.micro_s,
         }
     }
 
@@ -92,7 +107,8 @@ impl BreakEngine {
         self.state = EngineState::Focus;
 
         // Priority 1 — critical eye strain (time-driven, never gated by webcam).
-        if self.last_micro_s >= micro_interval_s() {
+        let mi = self.micro_interval();
+        if mi > 0 && self.last_micro_s >= mi {
             return Some(BreakDecision::critical(BreakType::Micro, "eye"));
         }
         // Priority 2 — critical lumbar decompression.
@@ -130,14 +146,19 @@ impl BreakEngine {
     /// Reset focus after a completed break. `real_break` clears the
     /// lockout counter; a 20-sec eye drill does not.
     pub fn end_break(&mut self, bt: BreakType, real_break: bool) {
+        // A movement drill, or a real break away from the desk, rests the back.
+        // A breathing or eye drill does not, so the 90-minute back break is a safety net.
+        let moved = self.active_protocol.as_deref().map_or(false, |p| p.starts_with("move."));
         match bt {
             // A 20-second eye drill does not end the focus block.
             BreakType::Micro => self.last_micro_s = 0,
             _ => {
                 self.focus_seconds = 0;
                 self.last_micro_s = 0;
-                self.last_lumbar_s = 0;
             }
+        }
+        if moved || (real_break && bt != BreakType::Micro) {
+            self.last_lumbar_s = 0;
         }
         if real_break {
             self.unbroken_work_s = 0;
@@ -171,7 +192,10 @@ impl BreakEngine {
     /// Back to Focus, with every due clock set so nothing fires for `secs`.
     pub fn postpone(&mut self, secs: i64) {
         self.focus_seconds = self.focus_seconds.min(self.block_target_s - secs);
-        self.last_micro_s = self.last_micro_s.min(micro_interval_s() - secs);
+        let mi = self.micro_interval();
+        if mi > 0 {
+            self.last_micro_s = self.last_micro_s.min(mi - secs);
+        }
         self.last_lumbar_s = self.last_lumbar_s.min(LUMBAR_INTERVAL_S - secs);
         self.active_break_id = None;
         self.active_protocol = None;
@@ -189,17 +213,13 @@ impl BreakEngine {
 
     pub fn next_break_in_s(&self) -> i64 {
         let by_block = self.block_target_s - self.focus_seconds;
-        let by_micro = micro_interval_s() - self.last_micro_s;
-        by_block.min(by_micro).max(0)
+        let mi = self.micro_interval();
+        if mi > 0 {
+            by_block.min(mi - self.last_micro_s).max(0)
+        } else {
+            by_block.max(0)
+        }
     }
-}
-
-/// Test runs shorten the eye clock to see a real escalation in seconds.
-fn micro_interval_s() -> i64 {
-    std::env::var("AURABREAK_TEST_MICRO_S")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(MICRO_INTERVAL_S)
 }
 
 #[derive(Debug, Clone)]
@@ -244,6 +264,38 @@ mod tests {
         assert_eq!((e.focus_seconds, e.last_micro_s), (1200, 0));
         e.end_break(BreakType::Short, true);
         assert_eq!(e.focus_seconds, 0);
+    }
+
+    #[test]
+    fn the_short_prompt_interval_can_be_changed_or_turned_off() {
+        let mut e = BreakEngine::new();
+        e.state = EngineState::Focus;
+        e.set_micro(45);
+        e.last_micro_s = 30 * 60;
+        assert!(e.tick_focus(DayPhase::Day).is_none(), "30 min is before a 45 min prompt");
+        e.last_micro_s = 45 * 60;
+        assert!(e.tick_focus(DayPhase::Day).is_some());
+        let mut e = BreakEngine::new();
+        e.set_micro(0);
+        e.last_micro_s = 5 * 3600;
+        e.last_lumbar_s = 0;
+        assert!(e.tick_focus(DayPhase::Day).is_none(), "off means no short prompts");
+        assert!(e.next_break_in_s() > 0);
+    }
+
+    #[test]
+    fn only_movement_or_a_real_break_restarts_the_back_clock() {
+        let mut e = BreakEngine::new();
+        e.last_lumbar_s = 4000;
+        e.begin_break(BreakType::Short, "breath.box".into(), -1);
+        e.end_break(BreakType::Short, false);
+        assert_eq!(e.last_lumbar_s, 4000);
+        e.begin_break(BreakType::Short, "move.catcow".into(), -1);
+        e.end_break(BreakType::Short, false);
+        assert_eq!(e.last_lumbar_s, 0);
+        e.last_lumbar_s = 4000;
+        e.end_break(BreakType::Short, true);
+        assert_eq!(e.last_lumbar_s, 0);
     }
 
     #[test]

@@ -224,3 +224,6 @@ Your yoga class is coming up. Time to get ready.
 
 === say_window_closing ===
 This one's window is closing soon. Please don't let it slip today.
+
+=== say_water ===
+Time for a glass of water. Take a few slow sips.

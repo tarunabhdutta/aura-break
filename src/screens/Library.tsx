@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { api, type Protocol } from "../lib/ipc";
-import timing from "../lib/vo_timing.json";
+import { sessionSecs } from "../lib/session";
 import DemoFigure from "../components/DemoFigure";
 import Scene from "../world/Scene";
 import { BackBar, Page } from "../world/ui";
 import { PLATES, REALMS, type Category } from "../world/plates";
 
 function length(p: Protocol) {
-  const vo = (timing as Record<string, number>)[p.vo_asset.replace(/^vo\//, "").replace(/\.ogg$/, "")] ?? 0;
-  const secs = Math.max(p.duration_s, Math.ceil(vo) + 3);
+  const secs = sessionSecs(p);
   return secs < 90 ? `${secs} s` : `${Math.round(secs / 60)} min`;
 }
 

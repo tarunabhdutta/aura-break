@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { ease, glow, useCanvas } from "../world/canvas";
+import { breathKindOf, breathSfx, type BreathKind } from "../lib/sfx";
 
 // The breathing guide: a lotus on the water that opens as you breathe in and closes as you
 // breathe out. Each phase says how far it opens, and which word the voice speaks.
-type Phase = { label: string; secs: number; color: string; size: number; word?: string };
+type Phase = { label: string; secs: number; color: string; size: number; word?: string; sfx?: BreathKind };
 
 const IN = "#4fd1c5";
 const HOLD = "#f0b54f";
@@ -20,14 +21,23 @@ const PATTERNS: Record<string, Phase[]> = {
   "breath.nadi": [inhale(4, "Inhale left"), exhale(4, "Exhale right"), inhale(4, "Inhale right"), exhale(4, "Exhale left")],
   "breath.bhramari": [inhale(4), { label: "Hum", secs: 8, color: HOLD, size: 0.55, word: "word_hum" }],
   "breath.ujjayi": [inhale(5), exhale(5)],
+  // One round: a breath in, ten light pumps out, then a slow recovery breath.
   "breath.kapalabhati": [
-    { label: "Pump", secs: 1, color: IN, size: 0.7 },
-    { label: "Pump", secs: 1, color: OUT, size: 0.55 },
+    inhale(3, "Breathe in"),
+    ...Array.from({ length: 10 }, (_, i): Phase => ({
+      label: `Pump ${i + 1}`, secs: 1, color: i % 2 ? OUT : IN, size: i % 2 ? 0.55 : 0.7,
+      word: i === 0 ? "word_exhale" : undefined, sfx: "pump",
+    })),
+    inhale(4, "Deep breath in"),
+    hold(3, 1),
+    exhale(5, "Slow exhale"),
   ],
 };
 
-// The voice counts the first few rounds in; after that the lotus is enough.
-const SPOKEN_ROUNDS = 4;
+const patternOf = (id: string) => PATTERNS[id] ?? PATTERNS["breath.coherent"];
+
+// Seconds in one round of a breath pattern.
+export const breathCycle = (id: string) => patternOf(id).reduce((sum, p) => sum + p.secs, 0);
 
 function petal(ctx: CanvasRenderingContext2D, x: number, y: number, len: number, wid: number, angle: number, a: string, b: string) {
   ctx.save();
@@ -73,17 +83,20 @@ function lotus(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, o
 export default function BreathingPacer({
   protocolId,
   waitSecs,
+  rounds,
   onWord,
 }: {
   protocolId: string;
   waitSecs: number;
+  rounds: number;
   onWord: (word: string) => void;
 }) {
-  const pattern = PATTERNS[protocolId] ?? PATTERNS["breath.coherent"];
+  const pattern = patternOf(protocolId);
   const [listening, setListening] = useState(waitSecs > 0);
   const [idx, setIdx] = useState(0);
-  const spoken = useRef(0);
-  const phase = pattern[idx];
+  const [step, setStep] = useState(0);
+  const finished = step >= rounds * pattern.length;
+  const phase = finished ? { ...exhale(1, "Rest"), size: 0.55 } : pattern[idx];
 
   // What the drawing reads, so it never waits on React.
   const live = useRef({ start: performance.now(), from: 0.55, to: 0.55, secs: 1, color: OUT, idx: 0, listening });
@@ -107,12 +120,18 @@ export default function BreathingPacer({
       idx,
       listening,
     };
-    if (listening) return;
-    if (phase.word && spoken.current < SPOKEN_ROUNDS * pattern.length) onWord(phase.word);
-    spoken.current += 1;
-    const t = setTimeout(() => setIdx((i) => (i + 1) % pattern.length), phase.secs * 1000);
+    // The voice speaks every phase of every round, so it never falls silent mid-session.
+    if (listening || finished) return;
+    // Each phase has its own sound, made to its exact length: rising for in, falling for out, still for hold.
+    const kind = phase.sfx ?? breathKindOf(phase.word);
+    if (kind) breathSfx(kind, phase.secs);
+    if (phase.word) onWord(phase.word);
+    const t = setTimeout(() => {
+      setIdx((i) => (i + 1) % pattern.length);
+      setStep((s) => s + 1);
+    }, phase.secs * 1000);
     return () => clearTimeout(t);
-  }, [idx, listening]);
+  }, [step, listening]);
 
   const ref = useCanvas((ctx, t, w, h) => {
     const l = live.current;
@@ -211,7 +230,9 @@ export default function BreathingPacer({
         <canvas ref={ref} className="w-full h-full" role="img" aria-label="Breathing guide" />
       </div>
       <div className="font-display text-3xl tracking-wide text-white drop-shadow-lg">{listening ? "Listen" : phase.label}</div>
-      <div className="mt-1 text-sm text-white/70">{listening ? "the lotus starts after the voice" : `${phase.secs}s`}</div>
+      <div className="mt-1 text-sm text-white/70">
+        {listening ? "the lotus starts after the voice" : finished ? "well done" : `${phase.secs}s · round ${Math.floor(step / pattern.length) + 1} of ${rounds}`}
+      </div>
     </div>
   );
 }

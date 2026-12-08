@@ -2,20 +2,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, type Protocol } from "../lib/ipc";
-import timing from "../lib/vo_timing.json";
+import { breathRounds, sessionSecs, voSecs, VOICE_FILL } from "../lib/session";
+import { breathKindOf, breathSfx, sfx } from "../lib/sfx";
 import BreathingPacer from "../components/BreathingPacer";
 import DemoFigure from "../components/DemoFigure";
+import BodyGuide, { hasBodyGuide } from "../components/BodyGuide";
 import Scene from "../world/Scene";
 import AuraWisp from "../world/AuraWisp";
 import { GhostButton, GlowButton, LanternRise, Page } from "../world/ui";
 import { realmOf } from "../world/plates";
 import { levelOf } from "../world/journey";
-
-const voSecs = (p: Protocol) =>
-  (timing as Record<string, number>)[p.vo_asset.replace(/^vo\//, "").replace(/\.ogg$/, "")] ?? 0;
-
-// A spoken session never gets cut off: the clock runs at least as long as its voice.
-const sessionSecs = (p: Protocol) => Math.max(p.duration_s, Math.ceil(voSecs(p)) + 3);
 
 // Leave the session: Rust closes a real break window; the main window just navigates.
 function leave() {
@@ -35,19 +31,30 @@ export default function BreakScreen({ query }: { query: URLSearchParams }) {
   const audioStarted = useRef(false);
 
   useEffect(() => {
+    const cues: ReturnType<typeof setTimeout>[] = [];
     Promise.all([api.getContentPack(), api.getSettings()]).then(([pack, settings]) => {
       const p = pack.find((x) => x.id === protocolId) ?? pack[0];
       setProtocol(p);
-      setVoiceOn(settings.voice_on !== "off");
-      setTotal(sessionSecs(p));
-      setRemaining(sessionSecs(p));
+      const voice = settings.voice_on !== "off";
+      setVoiceOn(voice);
+      setTotal(sessionSecs(p, voice));
+      setRemaining(sessionSecs(p, voice));
       if (!audioStarted.current) {
         audioStarted.current = true;
         api.startSessionAudio(p.id);
+        // Quiet holds in the spoken guide carry soft breath words, timed from the voice's start.
+        // Each cue also carries its rising or falling breath sound, sized to that breath.
+        sfx("session_start");
+        for (const [at, word, secs] of VOICE_FILL[p.id] ?? []) {
+          cues.push(setTimeout(() => {
+            breathSfx(breathKindOf(word)!, secs);
+            if (voice) api.playWord(word);
+          }, at * 1000));
+        }
       }
     });
     api.getJourney().then((j) => setLanterns(j.total)).catch(() => {});
-    return () => { api.stopSessionAudio(); };
+    return () => { cues.forEach(clearTimeout); api.stopSessionAudio(); };
   }, [protocolId]);
 
   useEffect(() => {
@@ -60,6 +67,8 @@ export default function BreakScreen({ query }: { query: URLSearchParams }) {
     if (protocol && total > 0 && remaining === 0 && !done) {
       setDone(true);
       api.finishSessionAudio();
+      // The lantern rises with a run of bells; a new level gets the full bloom.
+      setTimeout(() => sfx(levelOf(lanterns + 1).number > levelOf(lanterns).number ? "level_up" : "lantern"), 700);
     }
   }, [remaining, protocol, done, total]);
 
@@ -106,8 +115,11 @@ export default function BreakScreen({ query }: { query: URLSearchParams }) {
                     <BreathingPacer
                       protocolId={protocol.id}
                       waitSecs={voiceOn ? Math.ceil(voSecs(protocol)) : 0}
+                      rounds={breathRounds(protocol, voiceOn)}
                       onWord={(w) => api.playWord(w)}
                     />
+                  ) : hasBodyGuide(protocol.demo_asset) ? (
+                    <BodyGuide name={protocol.demo_asset} />
                   ) : (
                     <div className="w-[min(50vh,88vw,500px)] h-[min(50vh,88vw,500px)]">
                       <DemoFigure name={protocol.demo_asset} />
@@ -138,14 +150,14 @@ export default function BreakScreen({ query }: { query: URLSearchParams }) {
 
           <div className="relative mt-2 flex items-center justify-center">
             {!done ? (
-              <GhostButton onClick={skip}>Skip</GhostButton>
+              <GhostButton data-sfx="skip" onClick={skip}>Skip</GhostButton>
             ) : (
               <motion.div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4, duration: 0.7 }}>
                 <AuraWisp size={92} mood="happy" />
                 <div className="flex flex-col items-center gap-2">
                   <p className="font-display text-xl text-white">Did that help?</p>
                   <div className="flex gap-2.5">
-                    <GlowButton onClick={() => finish(1)}>Yes</GlowButton>
+                    <GlowButton data-sfx="yes" onClick={() => finish(1)}>Yes</GlowButton>
                     <GhostButton onClick={() => finish(0)}>A little</GhostButton>
                     <GhostButton onClick={() => finish(-1)}>Not really</GhostButton>
                   </div>

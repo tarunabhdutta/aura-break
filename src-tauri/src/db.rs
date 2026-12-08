@@ -16,6 +16,24 @@ pub fn data_dir() -> Option<PathBuf> {
     Some(PathBuf::from(appdata).join("AuraBreak"))
 }
 
+/// If the database file is gone but a dated backup exists, put the newest backup back before opening.
+/// Returns the backup used, if any. Never overwrites an existing database.
+pub fn restore_if_missing(db_path: &Path, backups: &Path) -> Option<PathBuf> {
+    if db_path.exists() {
+        return None;
+    }
+    let mut all: Vec<PathBuf> = std::fs::read_dir(backups)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("sqlite"))
+        .collect();
+    all.sort();
+    let newest = all.pop()?;
+    std::fs::copy(&newest, db_path).ok()?;
+    Some(newest)
+}
+
 impl Db {
     pub fn open(path: &Path) -> Result<Self> {
         let conn = Connection::open(path)?;
@@ -24,6 +42,30 @@ impl Db {
         let mut db = Db { conn };
         db.migrate()?;
         Ok(db)
+    }
+
+    /// One consistent snapshot per calendar day in `dir` (data_YYYY-MM-DD.sqlite), the newest 14 kept.
+    /// `VACUUM INTO` reads through the write-ahead log, so the copy holds everything saved so far.
+    pub fn backup(&self, dir: &Path) -> Result<()> {
+        std::fs::create_dir_all(dir)?;
+        let today: String = self.conn.query_row("SELECT date('now','localtime')", [], |r| r.get(0))?;
+        let target = dir.join(format!("data_{today}.sqlite"));
+        let tmp = dir.join(format!("data_{today}.sqlite.tmp"));
+        let _ = std::fs::remove_file(&tmp);
+        self.conn.execute("VACUUM INTO ?1", [tmp.to_string_lossy().as_ref()])?;
+        // today's snapshot is refreshed on every start and every 6 hours, so it always holds the day's latest
+        let _ = std::fs::remove_file(&target);
+        std::fs::rename(&tmp, &target)?;
+        let mut all: Vec<_> = std::fs::read_dir(dir)?
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("sqlite"))
+            .collect();
+        all.sort();
+        while all.len() > 14 {
+            let _ = std::fs::remove_file(all.remove(0));
+        }
+        Ok(())
     }
 
     fn migrate(&mut self) -> Result<()> {
@@ -46,7 +88,9 @@ impl Db {
             "DELETE FROM settings WHERE key IN ('tier2_webcam','voice');
              INSERT OR IGNORE INTO settings(key,value) VALUES
                 ('voice_on','on'), ('ambient','auto'),
-                ('voice_volume','1.0'), ('ambient_volume','0.4'), ('valley_music','off');",
+                ('voice_volume','1.0'), ('ambient_volume','0.4'), ('valley_music','off'),
+                ('sfx_on','on'), ('sfx_volume','0.7'),
+                ('water_on','on'), ('water_every_min','60'), ('water_goal','8');",
         )?;
         Ok(())
     }
@@ -205,5 +249,58 @@ impl Db {
             (mood, note),
         )?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod backup_tests {
+    use super::*;
+
+    fn scratch(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("aurabreak_{name}_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    // A backup must hold the records, and must bring them back if the database file disappears.
+    #[test]
+    fn backup_restores_records_after_the_database_is_lost() {
+        let dir = scratch("restore");
+        let (dbp, bk) = (dir.join("data.sqlite"), dir.join("backups"));
+        {
+            let db = Db::open(&dbp).unwrap();
+            db.set_setting("onboarded", "true").unwrap();
+            db.insert_break_event("micro", "engine", Some("eye.palming"), None, "queued").unwrap();
+            db.backup(&bk).unwrap();
+        }
+        for f in ["data.sqlite", "data.sqlite-wal", "data.sqlite-shm"] {
+            let _ = std::fs::remove_file(dir.join(f));
+        }
+        assert!(restore_if_missing(&dbp, &bk).is_some());
+        let db = Db::open(&dbp).unwrap();
+        assert_eq!(db.get_setting("onboarded").as_deref(), Some("true"));
+        let n: i64 = db.conn().query_row("SELECT count(*) FROM break_events", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // An existing database is never overwritten, and only the newest 14 backups are kept.
+    #[test]
+    fn restore_never_overwrites_and_old_backups_are_trimmed() {
+        let dir = scratch("trim");
+        let (dbp, bk) = (dir.join("data.sqlite"), dir.join("backups"));
+        let db = Db::open(&dbp).unwrap();
+        db.set_setting("k", "live").unwrap();
+        std::fs::create_dir_all(&bk).unwrap();
+        for d in 1..=20 {
+            std::fs::write(bk.join(format!("data_2026-10-{d:02}.sqlite")), b"x").unwrap();
+        }
+        db.backup(&bk).unwrap();
+        let n = std::fs::read_dir(&bk).unwrap().count();
+        assert_eq!(n, 14);
+        assert!(restore_if_missing(&dbp, &bk).is_none());
+        assert_eq!(db.get_setting("k").as_deref(), Some("live"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

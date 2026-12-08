@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { api, on, type Dashboard as DashData, type EngineSnapshot, type Journey } from "../lib/ipc";
+import { api, on, type Dashboard as DashData, type EngineSnapshot, type Journey, type WaterStatus } from "../lib/ipc";
 import Scene from "../world/Scene";
 import AuraWisp, { type Mood } from "../world/AuraWisp";
 import { Glass, GlowButton, LanternIcon, Page, Ring, SpeechBubble } from "../world/ui";
@@ -43,11 +43,21 @@ export default function Dashboard() {
     api.getDashboard(range).then((d) => { setData(d); setHydration(d.hydration_glasses); });
   }, [range]);
 
+  const [water, setWater] = useState<WaterStatus | null>(null);
+  useEffect(() => {
+    const load = () => api.getWaterStatus().then(setWater).catch(() => {});
+    load();
+    const t = window.setInterval(load, 30000);
+    return () => window.clearInterval(t);
+  }, []);
+
   async function drink() {
     const r = await api.logHydration(1);
     setHydration(r.total_today);
+    api.getWaterStatus().then(setWater).catch(() => {});
   }
 
+  const goalShown = (water?.goal ?? 8) * (range === "week" ? 7 : 1);
   const nextS = engine?.next_break_in_s ?? 0;
   const nextMin = Math.ceil(nextS / 60);
   const strain = Math.round(engine?.strain_index ?? 0);
@@ -138,9 +148,12 @@ export default function Dashboard() {
                     <Big>{data?.breaks_taken ?? 0}<Unit> taken</Unit></Big>
                     <div className="text-xs text-white/60">{data?.breaks_skipped ?? 0} skipped</div>
                   </Tile>
-                  <Tile title="Hydration" delay={0.15} side={<Vessel fill={hydration / 8} />}>
-                    <Big>{hydration}<Unit> / 8</Unit></Big>
-                    <button onClick={drink} className="text-xs text-hud-teal hover:text-white">+ glass</button>
+                  <Tile title="Hydration" delay={0.15} side={<Vessel fill={hydration / goalShown} />}>
+                    <Big>{hydration}<Unit> / {goalShown}</Unit></Big>
+                    <button data-sfx="water_drop" onClick={drink} className="text-xs text-hud-teal hover:text-white">+ glass</button>
+                    <div className="text-[11px] leading-tight text-white/60">
+                      {water?.on === false ? "reminders off" : water?.next_in_min == null ? (water ? "goal reached" : "") : `next reminder in ${water.next_in_min} min`}
+                    </div>
                   </Tile>
                   <Tile title="Strain Index" delay={0.2} side={<Ember value={strain} />}>
                     <Big>{strain}</Big>

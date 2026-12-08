@@ -110,7 +110,7 @@ fn ring_icon(left: f64) -> Image<'static> {
     Image::new_owned(rgba, S as u32, S as u32)
 }
 
-fn show_main(app: &AppHandle, route: &str) {
+pub fn show_main(app: &AppHandle, route: &str) {
     use tauri::Emitter;
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();

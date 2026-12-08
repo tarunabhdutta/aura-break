@@ -15,9 +15,7 @@ For how to add poses, breathing patterns and ambient tracks, see [DEVELOPER.md](
 
 ```
 src/screens/          Onboarding, Dashboard, Settings, Hud, BreakScreen, Library, LogBreak
-src/components/       BreathingPacer (the lotus), DemoFigure (the body of light), both drawn live on canvas
-src/world/            the valley: plates, Scene, Particles, AuraWisp (the guide), journey (levels), ui, canvas
-src/assets/world/     eight location pictures, 2400 px JPEG
+src/components/       BreathingPacer, DemoFigure (demos drawn in code as SVG)
 src/lib/ipc.ts        typed wrapper for commands and events
 src-tauri/src/        one file per subsystem:
   scheduler.rs        the 1 Hz tick, the single source of time
@@ -60,9 +58,6 @@ Data lives in `%APPDATA%\AuraBreak\data.sqlite`. Setting `AURABREAK_PORTABLE_DAT
 - **Anchors are editable but mandatory.** Every edit passes through `clamp_anchor_time`, and a mandatory row cannot be deleted.
 - **Input sensing reads timing and counts,** never key values.
 - **An offline installer.** The NSIS script embeds the WebView2 and Visual C++ redistributables so install needs no internet. That adds about 240 MB. They are not in git. `scripts/fetch_redist.ps1` downloads them from Microsoft and checks size and signature.
-- **The world sleeps when nobody can see it.** A hidden WebView2 window keeps animating, which cost 43% of one CPU core in the tray. `useWindowAwake` in `App.tsx` takes the whole page down while the main window is hidden, which brought that to about 1.5%.
-- **Pictures, then code.** The eight plates are the only pictures. Everything that moves on top of them (Aura, particles, flames, lanterns, guides) is drawn live, so the animation needs no video files and no network. `Scene.tsx` keeps overlays pinned to image percent, so a hotspot stays on its place at any window size.
-- **Lanterns never punish.** The count only rises. A missed break takes nothing away, because a wellness app must not add guilt.
 - **Location comes from the PC clock.** `circadian::resolve_location` uses the time zone for longitude and a fixed latitude of 20 degrees unless stored settings override them. There is no location screen.
 
 ## Known gaps
@@ -88,7 +83,7 @@ Before a public build, set `$env:RUSTFLAGS = "--remap-path-prefix=$env:USERPROFI
 
 ## Test
 
-- `cargo test --lib` in `src-tauri`: 13 unit tests covering location and day phases, the break clock, snooze, protocol rotation and limits, render-program matching, and that every shipped audio file decodes.
+- `cargo test --lib` in `src-tauri`: 19 unit tests covering location and day phases, the break clock, snooze, the back-break clock, break variety across a day (eyes, movement and breathing, no repeats, limits kept, calm nights),  render-program matching, and that every shipped audio file decodes.
 - `AURABREAK_PORTABLE_DATA`, `AURABREAK_TEST_WINDOWED`, `AURABREAK_TEST_QUIET` and `AURABREAK_TEST_MICRO_S` let a build run on temporary data, in a normal window, muted and with a short break interval, for end-to-end checks.
 - `pnpm build`: type-checks and bundles the front end.
 - `scripts/offline_validation.ps1` and `QA_CHECKLIST.md`: manual verification of an installed build.

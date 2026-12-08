@@ -18,6 +18,7 @@ export interface Store {
   anchorDone: Record<string, boolean>; // day:kind -> done
   anchorStart: Record<string, number>; // kind -> minutes from midnight
   nextBreakAt: number;
+  lastDrinkAt: number; // when the last glass was logged; the water reminders count from here
   snoozes: number;
   seq: number;
   turn: number;
@@ -34,6 +35,8 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   ambient: "auto",
   ambient_volume: "0.4",
   valley_music: "off",
+  sfx_on: "on",
+  sfx_volume: "0.7",
   cycle_mode: "52_17",
   work_start: "09:00",
   work_end: "21:00",
@@ -41,11 +44,14 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   wind_down_target: "23:00",
   warm_screen_auto: "on",
   reminders: "on",
+  water_on: "on",
+  water_every_min: "60",
+  water_goal: "8",
   motion: "full",
 };
 
 function fresh(): Store {
-  return { settings: { ...DEFAULT_SETTINGS }, events: [], hydration: {}, anchorDone: {}, anchorStart: {}, nextBreakAt: 0, snoozes: 0, seq: 1, turn: 0 };
+  return { settings: { ...DEFAULT_SETTINGS }, events: [], hydration: {}, anchorDone: {}, anchorStart: {}, nextBreakAt: 0, lastDrinkAt: 0, snoozes: 0, seq: 1, turn: 0 };
 }
 
 let cache: Store | null = null;

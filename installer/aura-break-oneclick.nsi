@@ -159,6 +159,7 @@ Section "Uninstall"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\${APP_NAME}.lnk"
   Delete "$DESKTOP\${APP_NAME}.lnk"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "AURA BREAK"
   DeleteRegKey HKCU "${UNINST_KEY}"
   DeleteRegKey HKCU "${REG_ROOT_KEY}"
 SectionEnd

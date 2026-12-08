@@ -1,6 +1,6 @@
 [package]
 name = "aura-break"
-version = "1.2.0"
+version = "1.5.2"
 description = "AURA BREAK — offline desktop wellness assistant"
 authors = ["Tarunabh Dutta"]
 license = "MIT"
@@ -38,6 +38,7 @@ windows = { version = "0.58", features = [
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_WindowsAndMessaging",
     "Win32_System_Threading",
+    "Win32_Security",
     "Win32_System_ProcessStatus",
 ] }
 

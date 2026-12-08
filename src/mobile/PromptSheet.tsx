@@ -23,7 +23,7 @@ export default function PromptSheet() {
             <div className="min-w-0 flex-1">
               <div className="flex items-start justify-between gap-2">
                 <span className="font-display text-[17px] leading-tight text-white">{p.name}</span>
-                <button onClick={() => api.skipBreak(prompt.breakId, "not_now")} aria-label="Skip this break"
+                <button data-sfx="skip" onClick={() => api.skipBreak(prompt.breakId, "not_now")} aria-label="Skip this break"
                   className="px-1 text-white/60">✕</button>
               </div>
               <p className="mt-0.5 text-[11px] leading-snug text-white/75 line-clamp-2">{p.mechanism}</p>

@@ -19,6 +19,7 @@ INSERT INTO settings(key,value) VALUES
     ('work_start','11:00'), ('work_end','03:00'),
     ('wind_down_start','01:30'), ('wind_down_target','03:00'),
     ('wind_down_ramp_min_per_week','5'), ('warm_screen_auto','on'),
+    ('city_lat','26.14'), ('city_lon','91.74'), ('tz_offset_min','330'),
     ('onboarded','false');
 
 CREATE TABLE physical_limitations (

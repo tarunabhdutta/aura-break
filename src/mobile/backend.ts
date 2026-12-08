@@ -178,7 +178,7 @@ const commands: Record<string, (a: Args) => unknown> = {
     s.settings[String(a.key)] = String(a.value);
     save();
     const k = String(a.key);
-    if (["cycle_mode", "work_start", "work_end", "reminders", "limitations", "onboarded"].includes(k)) {
+    if (["cycle_mode", "work_start", "work_end", "reminders", "limitations", "onboarded", "water_on", "water_every_min", "water_goal"].includes(k)) {
       if (k === "onboarded" || k === "cycle_mode") scheduleNext(Date.now(), cycleMs());
       else rescheduleSoon();
     }
@@ -205,8 +205,15 @@ const commands: Record<string, (a: Args) => unknown> = {
     const s = load();
     const k = dayKey();
     s.hydration[k] = Math.max(0, (s.hydration[k] ?? 0) + Number(a.glasses));
+    if (Number(a.glasses) > 0) s.lastDrinkAt = Date.now(); // a glass restarts the wait for the next reminder
     save();
+    rescheduleSoon();
     return { total_today: s.hydration[k] };
+  },
+  get_water_status: () => {
+    const s = load();
+    const goal = Number(s.settings.water_goal) || 8;
+    return { on: s.settings.water_on !== "off", glasses: s.hydration[dayKey()] ?? 0, goal, next_in_min: null };
   },
   submit_energy: () => ok,
   submit_mood: () => ok,
@@ -263,6 +270,7 @@ const commands: Record<string, (a: Args) => unknown> = {
     return ok;
   },
   play_word: (a) => { audio.word(String(a.word)); return ok; },
+  play_sfx: (a) => { audio.sfx(String(a.name)); return ok; },
   preview_ambient: (a) => { audio.ambient((a.name as string | null) ?? null); return ok; },
   set_valley_music: (a) => { audio.valley(!!a.on); return ok; },
   recalibrate_strain: () => ok,

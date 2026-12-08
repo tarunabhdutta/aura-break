@@ -1,4 +1,5 @@
 import { ease, glow, useCanvas } from "../world/canvas";
+import { BodyCanvas, hasBodyGuide } from "./BodyGuide";
 
 // The guide: a figure of living light, drawn in code on a 240 x 240 stage so it can stand
 // inside any place in the valley. Amber marks what the movement is about.
@@ -331,10 +332,21 @@ function Eye(ctx: Ctx, x: number, y: number, look: Pt, open = 1, scale = 1, pupi
   }
 }
 
+// ---- the eye sessions follow the guide's voice, second by second -----------------------------------
+// The canvas clock runs from the moment the session opens, and the voice starts with it, so each scene
+// below is a short score: what the eye does at which second, matching the spoken lines of
+// src-tauri/assets/vo/<session>.ogg and the cues in scripts/vo_cues.py. (SceneCanvas adds 16 s to give the
+// motion trail a past; `since` takes that back off.)
+const since = (t: number) => Math.max(0, t - 16);
+const eased = (x: number) => ease(Math.min(1, Math.max(0, x)));
+// A lid that closes and opens again over `len` seconds, p seconds after the blink began.
+const lidBlink = (p: number, len: number) => (p >= 0 && p < len ? 1 - Math.sin((p / len) * Math.PI) : 1);
+
 function Scene202020(ctx: Ctx, t: number) {
-  // Look far (the pupil opens and the eye relaxes), then a light travels out to the far peak.
-  const p = t % 8;
-  const out = ease(Math.min(1, p / 2));
+  // "Find something far away" for the whole twenty seconds, then one full, slow blink when the voice says so.
+  const s = since(t);
+  const out = eased(s / 2) * (1 - eased((s - 34.6) / 1.6));
+  const open = lidBlink(s - 33.3, 1.2);
   const y = 138;
   ctx.globalCompositeOperation = "lighter";
   for (let i = 0; i < 26; i++) {
@@ -343,38 +355,91 @@ function Scene202020(ctx: Ctx, t: number) {
   }
   glow(ctx, AMBER, 224, 42, 16 + 3 * Math.sin(t * 2), out);
   ctx.globalCompositeOperation = "source-over";
-  Eye(ctx, 78, y, [0.55 * out, -0.25 * out], 1, 0.9, 1 + 0.4 * out);
+  Eye(ctx, 78, y, [0.55 * out, -0.25 * out], Math.max(0.04, open), 0.9, 1 + 0.4 * out);
+}
+
+// Where the eyes look, from -1 to 1 on each axis, at second s of the figure-of-eight session:
+//   0 - 17.7 the figure-eight one way, 17.7 - 29.5 the other way, 29.5 - 42.5 left and right (left at 32, 36, 40; right at 34, 38, 42),
+//   42.5 - 54.4 up and down (up at 44.5, 48.5, 52.5; down at 46.5, 50.5), then the eyes rest and blink five times.
+function gazeAt(s: number): Pt {
+  const A = 0.9;
+  const fig = (a: number): Pt => [Math.sin(a), Math.sin(a * 2)];
+  const segs: { from: number; fn: (s: number) => Pt }[] = [
+    { from: 0, fn: (x) => fig(A * x) },
+    { from: 17.7, fn: (x) => fig(A * 17.7 - A * (x - 17.7)) },
+    { from: 29.5, fn: (x) => [-Math.cos((Math.PI * (x - 32)) / 2), 0] },
+    { from: 42.5, fn: (x) => [0, -Math.cos((Math.PI * (x - 44.5)) / 2)] },
+    { from: 54.4, fn: () => [0, 0] },
+  ];
+  let i = 0;
+  while (i + 1 < segs.length && s >= segs[i + 1].from) i++;
+  const here = segs[i].fn(s);
+  const into = (s - segs[i].from) / 0.9;
+  if (i > 0 && into < 1) {
+    const before = segs[i - 1].fn(s);
+    const k = ease(Math.max(0, into));
+    return [before[0] + (here[0] - before[0]) * k, before[1] + (here[1] - before[1]) * k];
+  }
+  return here;
 }
 
 function SceneFigure8(ctx: Ctx, t: number) {
-  const a = t * 0.9;
-  const at = (v: number): Pt => [120 + 96 * Math.sin(v), 62 + 36 * Math.sin(v * 2)];
+  const s = since(t);
+  const at = (g: Pt): Pt => [120 + 96 * g[0], 62 + 36 * g[1]];
   ctx.globalCompositeOperation = "lighter";
   for (let i = 0; i < 44; i++) {
-    const p = at(a - i * 0.07);
+    const p = at(gazeAt(Math.max(0, s - i * 0.07)));
     glow(ctx, i < 3 ? "#fff1c9" : AMBER, p[0], p[1], 11 - i * 0.18, (1 - i / 44) * 0.8);
   }
   ctx.globalCompositeOperation = "source-over";
-  Eye(ctx, 120, 170, [Math.sin(a), Math.sin(a * 2)], 1, 0.95);
+  // five quick blinks to finish, after "Five blinks to finish."
+  let open = 1;
+  for (let k = 0; k < 5; k++) open = Math.min(open, lidBlink(s - (55.6 + k * 0.8), 0.45));
+  Eye(ctx, 120, 170, gazeAt(s), Math.max(0.04, open), 0.95);
 }
 
 function SceneBlink(ctx: Ctx, t: number) {
-  const p = t % 2.4;
-  const open = p < 0.5 ? 1 - Math.sin((p / 0.5) * Math.PI) : 1;
-  if (p < 1.6) {
+  // 7.3 - 29.2 s: twenty soft blinks, one every 1.1 s. 35 - 58.9 s: ten firm squeezes, shut for two seconds each, one every 2.4 s.
+  const s = since(t);
+  let open = 1;
+  let ring = -1; // seconds since the lids last opened, for the ring of moisture
+  if (s >= 7.3 && s < 29.2) {
+    const p = (s - 7.3) % 1.1;
+    open = lidBlink(p, 0.55);
+    ring = p >= 0.55 ? p - 0.55 : -1;
+  } else if (s >= 35 && s < 58.9) {
+    const p = (s - 35) % 2.4;
+    open = p < 0.2 ? 1 - eased(p / 0.2) : p < 2.0 ? 0 : eased((p - 2.0) / 0.4);
+    ring = p >= 2.0 ? p - 2.0 : -1;
+  } else if (s >= 58.9) {
+    const p = (s - 58.9) % 3.6;
+    open = lidBlink(p, 0.6);
+    ring = p >= 0.6 && p < 1.6 ? p - 0.6 : -1;
+  }
+  if (ring >= 0 && ring < 1.6) {
     // Each blink spreads a cool ring of moisture across the eye.
-    const k = p / 1.6;
+    const k = ring / 1.6;
     ctx.strokeStyle = `rgba(170,240,235,${0.6 * (1 - k)})`;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.ellipse(120, 120, 60 + k * 58, 36 + k * 60, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
+  if (open < 0.1 && s >= 35 && s < 58.9) {
+    // a firm squeeze: the lids are held shut and a faint tension glows round them
+    ctx.globalCompositeOperation = "lighter";
+    glow(ctx, AMBER, 120, 120, 80, 0.28);
+    ctx.globalCompositeOperation = "source-over";
+  }
   Eye(ctx, 120, 120, [Math.sin(t * 0.3) * 0.1, 0], Math.max(0.04, open), 1.4);
 }
 
 function ScenePalming(ctx: Ctx, t: number) {
-  const warm = 0.55 + 0.25 * Math.sin(t * 0.9);
+  // 0 - 9 s the palms are rubbed warm; the hands cup the eyes from 9 s; at 58.5 s they lower into soft light.
+  const s = since(t);
+  const heat = eased(s / 9);
+  const lower = eased((s - 58.5) / 2.5);
+  const warm = (0.25 + 0.3 * heat + 0.25 * Math.sin(t * 0.9) * heat) * (1 - 0.6 * lower);
   ctx.globalCompositeOperation = "lighter";
   glow(ctx, "#ff9a3d", 120, 122, 112 + 6 * Math.sin(t * 0.9), warm * 0.8);
   ctx.globalCompositeOperation = "source-over";
@@ -386,11 +451,14 @@ function ScenePalming(ctx: Ctx, t: number) {
   ctx.beginPath();
   ctx.ellipse(120, 112, 54, 70, 0, 0, Math.PI * 2);
   ctx.fill();
-  for (const s of [-1, 1]) {
-    limb(ctx, [[120 + s * 34, 124], [120 + s * 66, 176], [120 + s * 76, 236]], true, 13, 15);
+  // rubbing: the palms slide against each other in front of the face before they cup the eyes
+  const rub = s < 9.1 ? Math.sin(s * 11) * 5 * (1 - eased((s - 7.5) / 1.6)) : 0;
+  const drop = lower * 120;
+  for (const sd of [-1, 1]) {
+    limb(ctx, [[120 + sd * 34, 124 + drop * 0.5], [120 + sd * 66, 176 + drop * 0.3], [120 + sd * 76, 236]], true, 13, 15);
     ctx.save();
-    ctx.translate(120 + s * 30, 104);
-    ctx.rotate(s * -0.32);
+    ctx.translate(120 + sd * 30, 104 + drop + sd * rub);
+    ctx.rotate(sd * -0.32);
     const palm = ctx.createRadialGradient(0, 2, 2, 0, 0, 34);
     palm.addColorStop(0, "#fff3d8");
     palm.addColorStop(1, "#f0a94a");
@@ -400,8 +468,8 @@ function ScenePalming(ctx: Ctx, t: number) {
     ctx.fill();
     ctx.restore();
     for (let f = 0; f < 4; f++) {
-      const x0 = 120 + s * (16 + f * 11);
-      limb(ctx, [[x0, 92], [x0 - s * (10 - f * 2), 72 - f], [x0 - s * (17 - f * 4), 56 + f * 4]], true, 7, 4.5);
+      const x0 = 120 + sd * (16 + f * 11);
+      limb(ctx, [[x0, 92 + drop + sd * rub], [x0 - sd * (10 - f * 2), 72 - f + drop], [x0 - sd * (17 - f * 4), 56 + f * 4 + drop]], true, 7, 4.5);
     }
   }
   ctx.globalCompositeOperation = "lighter";
@@ -409,6 +477,7 @@ function ScenePalming(ctx: Ctx, t: number) {
     const k = (t * 0.12 + i / 8) % 1;
     glow(ctx, "#ffe2a8", 120 + Math.sin(i * 2.4) * 64 * k, 150 - k * 80, 4, Math.sin(k * Math.PI));
   }
+  if (lower > 0) glow(ctx, "#fff5da", 120, 110, 130, 0.5 * lower);
   ctx.globalCompositeOperation = "source-over";
 }
 
@@ -473,9 +542,16 @@ const SCENES: Record<string, (ctx: Ctx, t: number) => void> = {
 
 export const DEMO_NAMES = [...Object.keys(SCENES), ...Object.keys(DEMOS)];
 
-export default function DemoFigure({ name, paused = false }: { name: string; paused?: boolean }) {
+// Movement drills use the detailed 3D guide; the eye and ambient scenes stay as they are.
+// `at` (seconds into the session) freezes a paused scene at that moment; the dev lab uses it to check the eye scores.
+export default function DemoFigure({ name, paused = false, at }: { name: string; paused?: boolean; at?: number }) {
+  if (hasBodyGuide(name)) return <BodyCanvas name={name} paused={paused} />;
+  return <SceneCanvas name={name} paused={paused} at={at} />;
+}
+
+function SceneCanvas({ name, paused, at }: { name: string; paused: boolean; at?: number }) {
   const ref = useCanvas((ctx, clock, w, h) => {
-    const t = paused ? 2.2 : clock + 16; // past zero, so the motion trail always has a past
+    const t = paused ? (at !== undefined ? at + 16 : 2.2) : clock + 16; // past zero, so the motion trail always has a past
     const u = Math.min(w, h) / 240;
     ctx.save();
     ctx.translate((w - 240 * u) / 2, (h - 240 * u) / 2);

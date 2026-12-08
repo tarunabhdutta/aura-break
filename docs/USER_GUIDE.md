@@ -25,7 +25,7 @@ A setup of seven short cards appears the first time, each in a different locatio
 4. **What matters most.** An explanation of priorities.
 5. **Coaching style.** Choose gentle, firm or drill-sergeant.
 6. **How it senses fatigue.** Keyboard and mouse timing and counts only, never what you type. It never uses a camera.
-7. **You're set.** A break comes after 52 minutes of focus, with a short eye break every 20.
+7. **You're set.** A break comes after 52 minutes of focus, with a short prompt every 20 (both are adjustable in Settings > Schedule).
 
 ## The tray icon
 
@@ -38,7 +38,7 @@ The ring near the clock shows the time to your next break. Click it to open the 
 - **Pause AURA BREAK**
 - **Quit**
 
-Closing the main window keeps the app running. Use **Quit** to stop it.
+Closing the main window keeps the app running. Use **Quit** to stop it. AURA BREAK starts by itself when Windows starts, quietly in the tray. To stop that, open Settings, then Schedule, and switch off **Start AURA BREAK when Windows starts**. Opening the app again just shows the one that is already running.
 
 ## How breaks reach you
 
@@ -52,13 +52,21 @@ When your PC is busy with a long render, AURA BREAK offers a longer recovery ses
 
 ## During a break
 
-A calm voice talks you through the session while a background track plays under it. The screen takes you to the location for that break and shows the name, an animated guide to follow and a timer. In a breathing session you hear the introduction first, with **Listen** on screen. Then a lotus opens as you breathe in and closes as you breathe out, and the voice counts the first few rounds in. When the time is up, a chime and a closing line play, a lantern rises, and the app asks whether it helped.
+A calm voice talks you through the session while a background track plays under it. The screen takes you to the location for that break and shows the name, an animated guide to follow and a timer. In a breathing session you hear the introduction first, with **Listen** on screen. Then a lotus opens as you breathe in and closes as you breathe out. The voice calls every phase of every round until the session ends, and each phase has its own sound, made to its exact length:
+
+- **Breathing in:** a bright, rising tone that opens with a small glass bell.
+- **Breathing out:** a lower, falling tone that opens with a soft bowl and fades to nothing.
+- **Holding:** a still, quiet shimmer that starts with a small wooden tick.
+
+The screen shows the round you are on. A session lasts as long as its guide: the introduction, then whole rounds, so it never stops halfway through a breath. In eye and movement sessions, the longer quiet holds carry soft breath cues, the word and the tone together. In seated cat-cow and neck rolls, these cues follow the figure's own rhythm. A soft note marks each new step of a movement. When the time is up, a chime and a closing line play, a lantern rises with a run of bells (a fuller bloom when you reach a new level), and the app asks whether it helped.
+
+**How a session is chosen.** Every 20 minutes you get a short prompt that alternates between an eye drill and a quick movement. You can change this to every 10, 15, 30, 45 or 60 minutes, or turn it off, in Settings on the Schedule tab. After about 52 minutes comes a main break, which goes move, breathe, move, breathe. Within each kind, the drill you have seen least recently comes next, so you meet the whole library and never the same one twice running. If you have asked to protect your lower back, poses marked unsafe are left out, and a back drill is still offered at least every 90 minutes. Late at night, or when your strain is high, the choices turn calm, and still vary.
 
 To start any session yourself, click a location on the valley map, or click **Sessions** on the dashboard. They are:
 
 - **Eyes:** 20-20-20 distance gaze, palming, figure-8 and saccades, blink restoration, candle gaze.
 - **Breath:** box breathing, Nadi Shodhana, Bhramari, gentle Kapalabhati (daytime only), 4-7-8, Ujjayi, coherent breathing.
-- **Movement:** standing back-extension, seated cat-cow, wrist and finger flow, neck rolls, shoulder rolls, wall chest-opener, legs up the wall, seated spinal twist.
+- **Movement:** standing back-extension, seated cat-cow, wrist and finger flow, neck rolls, shoulder rolls, wall chest-opener, legs up the wall, seated spinal twist. A shaded 3D figure does each pose in time with the voice, and a step card beside it says what to do now, the count and the round.
 - **Meditation:** body scan, yoga nidra.
 
 ## The dashboard
@@ -81,12 +89,14 @@ Open the dashboard, then Settings.
 2. Pick a new time, then click away to save. It stays inside the window.
 3. Click **Start today's yoga class (1 h)** when your class begins. The yoga anchor needs this each day.
 4. **Focus cycle:** 25, 52 or 90 minutes of focus before a longer break.
-5. **Lock the keyboard and mouse:** off by default. It needs the app to run as administrator, or Windows ignores it.
+5. **Short prompt between main breaks:** every 10, 15, 20, 30, 45 or 60 minutes, or off. It is a quick eye drill or movement. Default 20. (Windows only.)
+6. **Lock the keyboard and mouse:** off by default. It needs the app to run as administrator, or Windows ignores it.
 
 **Sound**
 
 - **Spoken guidance:** on or off.
 - **Voice volume** and **Background volume**.
+- **Sound effects:** on by default. The breath tones, a soft tick on each tap, a whoosh when you change page, the switch sounds, the water drop for **+ glass** and the lantern bells. **Effects volume** sets their level, and **Hear a breath** plays one breath in and one breath out.
 - **Background:** Auto fits each break. You can also choose Silence or one track for all breaks. **Hear background** and **Hear voice** let you test them. The binaural tracks work best on headphones.
 - **Valley music on the dashboard:** off by default. Switch it on to hear a quiet valley theme while the dashboard is open. It stops when you close the window to the tray, and a break's own background takes over during a break.
 
@@ -112,20 +122,9 @@ Open the dashboard, then Settings.
 
 Close the app from the tray, then copy `%APPDATA%\AuraBreak\data.sqlite`. For the portable version, copy its `data` folder. To restore, close the app and copy the file back.
 
-## On your phone
-
-The Android version has the valley, all 22 voiced sessions with the music, lanterns and levels, and the day panel. It cannot read your typing, so it has no Strain Index and no flow guard. It reminds you every 52 minutes (or the cycle you choose) during your reminder hours instead.
-
-1. Copy the APK to the phone and open it. Allow installs from that source if Android asks, and choose Install anyway if Play Protect asks.
-2. Answer the seven cards and allow notifications.
-3. Tap a reminder to start that break. Tap **Start break now** on the valley for one at any time.
-4. In Settings, choose your reminder hours, the cycle, the voice and the background. **Break reminders** turns the reminders off.
-
-Update by installing the newer APK over the old one. Your lanterns and settings stay. Everything is kept on the phone, and nothing is sent anywhere.
-
 ## Reinstalling
 
-Running the one-click installer over an existing copy upgrades it and keeps your data. The wizard installer (built with `-Advanced`) offers three choices:
+Running the installer over an existing copy offers three choices:
 
 - **Upgrade:** installs the new version and keeps your data.
 - **Repair:** re-extracts app files and keeps your data.

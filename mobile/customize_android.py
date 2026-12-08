@@ -13,7 +13,7 @@ ROOT = os.path.dirname(HERE)
 RES = os.path.join(HERE, "android", "app", "src", "main", "res")
 SRC_ICON = os.path.join(ROOT, "src-tauri", "icons", "icon.png")
 NIGHT = (11, 26, 31, 255)
-VERSION, CODE = "1.2.0", 120
+VERSION, CODE = "1.4.0", 140
 TOOLS = os.environ.get("AURABREAK_ANDROID_TOOLS") or os.path.join(os.path.dirname(ROOT), "_android_toolchain")
 
 
@@ -101,6 +101,11 @@ sub(man, [
     ('android:allowBackup="true"', 'android:allowBackup="false"\n        android:usesCleartextTraffic="false"'),
     ('android:name=".MainActivity"', 'android:name=".MainActivity"\n            android:screenOrientation="portrait"'),
 ])
+
+# ---- no internet permission: the app needs none, and the film and guide say it keeps everything on the phone ----
+s_ = open(man, encoding="utf-8").read()
+s_ = s_.replace('    <uses-permission android:name="android.permission.INTERNET" />\n', "")
+open(man, "w", encoding="utf-8", newline="\n").write(s_)
 
 # ---- version and signing ----
 gradle = os.path.join(HERE, "android", "app", "build.gradle")

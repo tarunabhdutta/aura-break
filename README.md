@@ -37,7 +37,7 @@ The whole app is one living valley. Aura, a small water spirit, guides you. Each
 
 ## Install
 
-**[Download the latest installer](https://github.com/tarunabhdutta/aura-break/releases/latest)** (Windows and Android, version 1.5.2). The source below is an earlier version (1.2.0). To build it yourself:
+**[Download the latest installer](https://github.com/tarunabhdutta/aura-break/releases/latest)** (Windows and Android, version 1.5.2). To build it yourself:
 
 1. Download this repository as a zip and unzip it, or `git clone` it.
 2. Right-click `setup_prerequisites.ps1` and choose **Run with PowerShell** (once).
@@ -50,9 +50,9 @@ The whole app is one living valley. Aura, a small water spirit, guides you. Each
    ```
 
    `fetch_redist.ps1` downloads the Microsoft WebView2 and Visual C++ redistributables (about 240 MB) into `installer\redist\`. They are too large for this repository and are not committed. The script checks their size and Microsoft signature. See [installer/PREREQUISITES.txt](installer/PREREQUISITES.txt).
-4. The build makes one installer, `dist\AuraBreak_OneClick_Installer_v1.2.0.exe`, and copies it with the portable zip into the folder `INSTALL AURA BREAK - one-click installers`. Double-click it. There are no questions: it installs for the current user (no administrator prompt), keeps the data of an earlier version, adds the shortcuts and opens the app. It works with no internet. To also build the wizard installer with options (portable target, restore from a backup, clean reinstall), run `.\build_installer.ps1 -SkipSign -Advanced`.
+4. The build makes one installer, `dist\AuraBreak_OneClick_Installer_v1.5.2.exe`, and copies it with the portable zip into the folder `INSTALL AURA BREAK - one-click installers`. Double-click it. There are no questions: it installs for the current user (no administrator prompt), keeps the data of an earlier version, adds the shortcuts and opens the app. It works with no internet. To also build the wizard installer with options (portable target, restore from a backup, clean reinstall), run `.\build_installer.ps1 -SkipSign -Advanced`.
 
-**Portable instead:** after building, run `.\make_portable.ps1`. It creates `dist\AuraBreak_Portable_v1.2.0.zip`. Unzip it anywhere and double-click `Start AURA BREAK.bat`. Data stays in the folder's `data` subfolder.
+**Portable instead:** after building, run `.\make_portable.ps1`. It creates `dist\AuraBreak_Portable_v1.5.2.zip`. Unzip it anywhere and double-click `Start AURA BREAK.bat`. Data stays in the folder's `data` subfolder.
 
 **Development run:** `pnpm tauri dev`.
 
@@ -62,7 +62,7 @@ The phone version has the valley, all 22 voiced sessions, the music, lanterns an
 
 1. Install the Android toolchain once (JDK 21 and Android SDK 35) and put its path in `mobile\build_apk.ps1`. Create a signing key with `python mobile\customize_android.py` after `npx cap add android` (inside `mobile`).
 2. Run `.\mobile\build_apk.ps1`. It builds the phone web app (`npm run build:mobile`), packs it into the Android shell and signs the APK.
-3. Copy `mobile\release\AuraBreak_v1.2.0.apk` to the phone, open it, and allow installs from that source. The signing key in `mobile\signing` must be kept: a phone only accepts an update signed with the same key.
+3. Copy `mobile\release\AuraBreak_v1.5.2.apk` to the phone, open it, and allow installs from that source. The signing key in `mobile\signing` must be kept: a phone only accepts an update signed with the same key.
 
 The phone build replaces the desktop core with `src\mobile` (a small core that runs in the page and keeps its record in the phone's own storage). The desktop build contains none of it.
 

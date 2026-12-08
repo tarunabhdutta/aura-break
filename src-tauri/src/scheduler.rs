@@ -44,6 +44,9 @@ fn tick(app: &AppHandle, second: u64) {
         log_focus(&state);
     }
 
+    // --- water reminders: counts focus time, asks at a steady rhythm --
+    crate::hydration::tick(app, second);
+
     // --- circadian context ------------------------------------------
     let (lat, lon, tz, wd_start) = {
         let db = state.db.lock();
@@ -61,6 +64,8 @@ fn tick(app: &AppHandle, second: u64) {
     };
     let cycle = state.db.lock().get_setting("cycle_mode").unwrap_or_default();
     state.engine.lock().set_cycle(cycle_focus_minutes(&cycle));
+    let micro = state.db.lock().get_setting("micro_interval_min").and_then(|v| v.parse::<i64>().ok()).unwrap_or(20);
+    state.engine.lock().set_micro(micro);
     let phase = circadian::current_phase(lat, lon, tz, wd_start);
 
     // --- drive the engine -------------------------------------------
@@ -230,7 +235,7 @@ pub fn clamp_anchor_time(new_min: i32, window_start: i32, window_end: i32, durat
 /// Choose what to offer next, from the time of day, strain and body limits.
 /// `reason` is "eye" or "lumbar" for a critical break.
 pub fn choose_protocol(state: &AppState, reason: Option<&str>) -> &'static content::Protocol {
-    let (lat, lon, tz, wd_start, limitations, turn) = {
+    let (lat, lon, tz, wd_start, limitations, recent, main_index) = {
         let db = state.db.lock();
         let (lat, lon, tz) = circadian::resolve_location(
             db.get_setting("city_lat").and_then(|v| v.parse().ok()),
@@ -240,11 +245,17 @@ pub fn choose_protocol(state: &AppState, reason: Option<&str>) -> &'static conte
         let wd = parse_hhmm(&db.get_setting("wind_down_start").unwrap_or_default()).unwrap_or(90);
         let limits = db.get_setting("limitations").unwrap_or_default();
         let limits: Vec<String> = serde_json::from_str(&limits).unwrap_or_default();
-        let turn: i64 = db
+        // What was offered lately (newest first), and how many main breaks the engine has offered.
+        let recent: Vec<String> = db
             .conn()
-            .query_row("SELECT count(*) FROM break_events", [], |r| r.get(0))
+            .prepare("SELECT protocol_id FROM break_events WHERE protocol_id IS NOT NULL ORDER BY id DESC LIMIT 16")
+            .and_then(|mut st| st.query_map([], |r| r.get::<_, String>(0)).map(|rows| rows.flatten().collect()))
+            .unwrap_or_default();
+        let main_index: i64 = db
+            .conn()
+            .query_row("SELECT count(*) FROM break_events WHERE source='engine' AND break_type!='micro'", [], |r| r.get(0))
             .unwrap_or(0);
-        (lat, lon, tz, wd, limits, turn)
+        (lat, lon, tz, wd, limits, recent, main_index)
     };
     let strain = state.strain.lock().current();
     content::select(
@@ -254,7 +265,8 @@ pub fn choose_protocol(state: &AppState, reason: Option<&str>) -> &'static conte
         reason == Some("eye"),
         reason == Some("lumbar"),
         &limitations,
-        turn as u64,
+        &recent.iter().map(String::as_str).collect::<Vec<_>>(),
+        main_index as u64,
     )
 }
 

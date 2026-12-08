@@ -148,6 +148,12 @@ pub fn play_word(app: AppHandle, word: String) -> R<Value> {
     Ok(json!({ "ok": true }))
 }
 
+#[tauri::command]
+pub fn play_sfx(app: AppHandle, name: String) -> R<Value> {
+    audio_player::play_sfx(&app, &name);
+    Ok(json!({ "ok": true }))
+}
+
 /// Settings: hear a background sound. `None` stops it.
 #[tauri::command]
 pub fn preview_ambient(app: AppHandle, name: Option<String>) -> R<Value> {
@@ -213,7 +219,33 @@ pub fn log_manual_break(
 #[tauri::command]
 pub fn log_hydration(state: State<AppState>, glasses: i64) -> R<Value> {
     let total = state.db.lock().log_hydration(glasses).map_err(e)?;
+    if glasses > 0 {
+        crate::hydration::reset(); // a glass drunk anywhere restarts the countdown
+    }
     Ok(json!({ "total_today": total }))
+}
+
+/// "I drank a glass" on the water card: log it, restart the countdown, close the card.
+#[tauri::command(async)]
+pub fn water_drank(app: AppHandle, state: State<AppState>) -> R<Value> {
+    let total = state.db.lock().log_hydration(1).map_err(e)?;
+    crate::hydration::reset();
+    notifier::close_window(&app, "water");
+    Ok(json!({ "total_today": total }))
+}
+
+/// "Later" on the water card: the card returns in about 15 minutes of work.
+#[tauri::command(async)]
+pub fn water_later(app: AppHandle) -> R<Value> {
+    crate::hydration::later(&app);
+    notifier::close_window(&app, "water");
+    Ok(json!({ "ok": true }))
+}
+
+#[tauri::command]
+pub fn get_water_status(state: State<AppState>) -> R<Value> {
+    let s = crate::hydration::status(&state);
+    Ok(json!({ "on": s.on, "glasses": s.glasses, "goal": s.goal, "next_in_min": s.next_in_min }))
 }
 
 #[tauri::command]
@@ -347,11 +379,14 @@ pub fn get_settings(state: State<AppState>) -> R<Value> {
 #[tauri::command]
 pub fn update_setting(app: AppHandle, state: State<AppState>, key: String, value: String) -> R<Value> {
     state.db.lock().set_setting(&key, &value).map_err(e)?;
-    if key == "voice_volume" || key == "ambient_volume" {
+    if key == "voice_volume" || key == "ambient_volume" || key == "sfx_volume" {
         audio_player::apply_levels(&app);
     }
     if key == "tier1_input" {
         crate::input_dynamics::set_enabled(value != "off");
+    }
+    if key == "autostart" {
+        crate::apply_autostart(&app);
     }
     Ok(json!({ "ok": true }))
 }

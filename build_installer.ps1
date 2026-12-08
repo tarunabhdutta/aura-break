@@ -1,4 +1,4 @@
-# ============================================================================
+﻿# ============================================================================
 #  AURA BREAK - reproducible one-click offline installer build.
 #  From a clean checkout this produces:
 #     dist\AuraBreak_Setup_v<VERSION>_offline.exe   (single, self-contained)
@@ -6,7 +6,7 @@
 # ============================================================================
 [CmdletBinding()]
 param(
-    [string]$Version = "1.2.0",
+    [string]$Version = "1.5.2",
     [switch]$SkipSign,
     [switch]$Advanced,   # also build the wizard installer with options (portable, restore, clean reinstall)
     [string]$CertPath     = $env:AURABREAK_CERT_PATH,      # [CERT_PATH]

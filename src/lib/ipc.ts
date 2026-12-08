@@ -65,6 +65,14 @@ export interface Dashboard {
   insight: string;
 }
 
+// Water reminders: glasses drunk today, the day's goal, and minutes of work until the next card.
+export interface WaterStatus {
+  on: boolean;
+  glasses: number;
+  goal: number;
+  next_in_min: number | null;
+}
+
 // ---- command wrappers ----------------------------------------------
 export const api = {
   getEngineState: () => invoke<EngineSnapshot>("get_engine_state"),
@@ -80,6 +88,7 @@ export const api = {
   stopSessionAudio: () => invoke("stop_session_audio"),
   finishSessionAudio: () => invoke("finish_session_audio"),
   playWord: (word: string) => invoke("play_word", { word }),
+  playSfx: (name: string) => invoke("play_sfx", { name }),
   previewAmbient: (name: string | null) => invoke("preview_ambient", { name }),
   setValleyMusic: (on: boolean) => invoke("set_valley_music", { on }),
   anchorDone: (kind: string) => invoke("anchor_done", { kind }),
@@ -87,6 +96,9 @@ export const api = {
   logManualBreak: (label: string, start?: string, end?: string) =>
     invoke("log_manual_break", { label, start, end }),
   logHydration: (glasses: number) => invoke<{ total_today: number }>("log_hydration", { glasses }),
+  waterDrank: () => invoke<{ total_today: number }>("water_drank"),
+  waterLater: () => invoke("water_later"),
+  getWaterStatus: () => invoke<WaterStatus>("get_water_status"),
   logMeal: (meal_type: string, on_time?: boolean) =>
     invoke("log_meal", { mealType: meal_type, onTime: on_time }),
   submitEnergy: (energy: number, flow?: number) => invoke("submit_energy", { energy, flow }),

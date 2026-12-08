@@ -23,7 +23,13 @@ const inHours = (p: Protocol, hour: number) => hour >= p.allowed_hours[0] && hou
 
 export function select(phase: DayPhase, hour: number, limits: string[], turn: number): Protocol {
   if (limits.includes("lumbar") && turn % 3 === 2) return find("move.backext");
-  if (phase === "WindDown" || phase === "Night") return find(hour >= 2 && hour < 6 ? "breath.478" : "breath.box");
+  if (phase === "WindDown" || phase === "Night") {
+    // Calm, but not the same two drills every night: breathing, gentle movement and an eye rest take turns.
+    const calm = ["breath.box", "move.catcow", "breath.coherent", "eye.palming", "breath.nadi", "move.neck", "breath.478", "move.shoulder", "breath.bhramari", "eye.blink"]
+      .map(find)
+      .filter((p) => allowedFor(p, limits) && (inHours(p, hour) || (p.id === "breath.478" && (hour >= 21 || hour < 7))));
+    if (calm.length) return calm[turn % calm.length];
+  }
   const pool = PACK.filter((p) => p.category !== "Meditation" && !NOT_AUTO.includes(p.id) && inHours(p, hour) && allowedFor(p, limits));
   return pool.length ? pool[turn % pool.length] : find("breath.coherent");
 }

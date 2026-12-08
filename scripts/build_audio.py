@@ -8,6 +8,11 @@ at the same level. Also writes src/lib/vo_timing.json for the break screen.
 Cues: assets/cues/*.wav. Ambient: assets/ambient/*.ogg, crossfaded into seamless loops.
 Binaural tracks are synthesised here, as exact cycles, so they loop without a click.
 
+Running guidance: scripts/vo_cues.py lays short spoken lines (masters/fill/<id>.mp3) into the quiet
+stretches of every long session, so the guide keeps talking to the end. Rebuild only the voice with
+    python scripts/build_audio.py <folder of master mp3s> --voice-only
+The build refuses to continue if a cue would run over a line the base voice already speaks.
+
 Sound-effect masters are named sfx_<name>__t<take>.mp3. The take that measures best is
 used, and scripts/audio_picks.json records the choice. Name a take there to override it.
 """
@@ -19,6 +24,9 @@ from pathlib import Path
 
 import numpy as np
 from scipy.signal import iirnotch, sosfiltfilt, tf2sos
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import vo_cues_rich as vo_cues  # 1.5.2: the rich set (183 lines); the lean set is scripts/vo_cues.py
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "src-tauri" / "assets"
@@ -89,6 +97,74 @@ def parse_scripts():
     return blocks
 
 
+EXTRA_BLOCKS = {"say_water"}   # lines added after the first release; they never move the shared voice level
+
+
+def speech_spans(data, floor=0.003, merge=0.6):
+    """Seconds (start, end) where the voice speaks. Gaps shorter than `merge` belong to the same line."""
+    win = int(0.05 * SR)
+    n = len(data) // win
+    rms = np.sqrt((data[: n * win, 0].reshape(n, win) ** 2).mean(axis=1))
+    spans, start = [], None
+    for i, v in enumerate(rms > floor):
+        if v and start is None:
+            start = i
+        if not v and start is not None:
+            spans.append([start * 0.05, i * 0.05])
+            start = None
+    if start is not None:
+        spans.append([start * 0.05, n * 0.05])
+    out = []
+    for sp in spans:
+        if out and sp[0] - out[-1][1] < merge:
+            out[-1][1] = sp[1]
+        else:
+            out.append(sp)
+    return out
+
+
+def load_fills(masters):
+    """The running-guidance lines, levelled together to the voice level."""
+    lines = vo_cues.all_lines()
+    takes = {}
+    for text, tid in lines.items():
+        path = masters / "fill" / f"{tid}.mp3"
+        if not path.exists():
+            raise SystemExit(f"missing fill take {path.name} for line: {text!r}")
+        takes[tid] = fade(trim(decode(path, 1)))
+    gain = 10 ** ((VOICE_LUFS - lufs(np.concatenate(list(takes.values())))) / 20)
+    return {tid: t * gain for tid, t in takes.items()}
+
+
+def lay_fills(vid, data, fills):
+    """Place the session's cues into `data`. Raises if a cue would run over speech or over another cue."""
+    cues = vo_cues.CUES.get(vid)
+    if not cues:
+        return data
+    base = speech_spans(data)
+    placed, problems = [], []
+    for t, text in cues:
+        take = fills[vo_cues.take_id(text)]
+        a, b = t, t + len(take) / SR
+        if b > len(data) / SR - 0.2:
+            problems.append(f"{vid} @{t}: {text!r} runs past the end of the session voice ({len(data)/SR:.1f}s)")
+        for s0, s1 in base:
+            if a < s1 + 0.25 and b > s0 - 0.25:
+                problems.append(f"{vid} @{t}-{b:.1f}: {text!r} runs over the base voice line at {s0:.1f}-{s1:.1f}")
+        for (a2, b2, t2) in placed:
+            if a < b2 + 0.2 and b > a2 - 0.2:
+                problems.append(f"{vid} @{t}-{b:.1f}: {text!r} runs over the cue {t2!r} at {a2:.1f}-{b2:.1f}")
+        placed.append((a, b, text))
+    if problems:
+        raise SystemExit(chr(10).join(problems))
+    out = data.copy()
+    for (a, b, text) in placed:
+        take = fills[vo_cues.take_id(text)]
+        i = int(a * SR)
+        out[i: i + len(take)] += take
+    return out
+
+
 def build_voice(masters):
     blocks = parse_scripts()
     takes = {}
@@ -98,8 +174,9 @@ def build_voice(masters):
             if isinstance(part, str):
                 n += 1
                 takes[(vid, n)] = fade(trim(decode(masters / f"{vid}__{n:02d}.mp3", 1)))
-    long_lines = np.concatenate([t for t in takes.values() if len(t) > 2 * SR])
+    long_lines = np.concatenate([t for (vid, _), t in takes.items() if len(t) > 2 * SR and vid not in EXTRA_BLOCKS])
     gain = 10 ** ((VOICE_LUFS - lufs(long_lines)) / 20)
+    fills = load_fills(masters)
     timing = {}
     for vid, parts in blocks.items():
         out, n = [], 0
@@ -111,11 +188,14 @@ def build_voice(masters):
                     out.append(np.zeros((int(0.25 * SR), 1)))
             else:
                 out.append(np.zeros((int(part * SR), 1)))
-        data = np.clip(np.concatenate(out), -PEAK_CEILING, PEAK_CEILING)
+        data = np.concatenate(out)
+        data = lay_fills(vid, data, fills)
+        data = np.clip(data, -PEAK_CEILING, PEAK_CEILING)
         encode(data, ASSETS / "vo" / f"{vid}.ogg", ["-c:a", "libvorbis", "-q:a", "3"])
         timing[vid] = round(len(data) / SR, 2)
-    (ROOT / "src" / "lib" / "vo_timing.json").write_text(json.dumps(timing, indent=1) + "\n", encoding="utf-8")
-    print(f"voice: {len(timing)} files, {sum(timing.values()) / 60:.1f} min")
+    (ROOT / "src" / "lib" / "vo_timing.json").write_text(json.dumps(timing, indent=1) + chr(10), encoding="utf-8")
+    cues = sum(len(c) for c in vo_cues.CUES.values())
+    print(f"voice: {len(timing)} files, {sum(timing.values()) / 60:.1f} min, {cues} running-guidance cues laid in")
 
 
 def takes_of(masters, name):
@@ -218,5 +298,6 @@ def build_binaural():
 if __name__ == "__main__":
     src = Path(sys.argv[1])
     build_voice(src)
-    build_sfx(src)
-    build_binaural()
+    if "--voice-only" not in sys.argv:
+        build_sfx(src)
+        build_binaural()

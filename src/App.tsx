@@ -11,6 +11,9 @@ import DemoSheet from "./screens/DemoSheet";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, on } from "./lib/ipc";
 import { MOBILE } from "./mobile/flag";
+import { installUiSounds } from "./lib/uiSounds";
+
+installUiSounds();
 
 // The phone build swaps these in; the desktop build never contains them.
 const MobileDashboard = MOBILE ? lazy(() => import("./mobile/MobileDashboard")) : null;
@@ -84,7 +87,7 @@ function useWindowAwake() {
 }
 
 function Route({ path, query }: { path: string; query: URLSearchParams }) {
-  if (path === "/break") return <BreakScreen query={query} />;
+  if (path === "/break") return <BreakScreen key={`${query.get("p")}:${query.get("b")}`} query={query} />;
   if (path === "/hud") return <Hud query={query} />;
   if (path === "/onboarding") return <Onboarding />;
   if (path === "/settings") return <Settings />;

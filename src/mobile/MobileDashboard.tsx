@@ -18,7 +18,9 @@ export default function MobileDashboard() {
   const [anchors, setAnchors] = useState<RoutineAnchor[]>([]);
   const [range, setRange] = useState<"day" | "week">("day");
   const [hydration, setHydration] = useState(0);
+  const [goal, setGoal] = useState(8);
   const [mood, setMood] = useState<string | null>(null);
+  useEffect(() => { api.getWaterStatus().then((w) => setGoal(w.goal)).catch(() => {}); }, []);
 
   useEffect(() => {
     api.getEngineState().then(setEngine).catch(() => {});
@@ -102,8 +104,8 @@ export default function MobileDashboard() {
 
           <div className="mt-3 grid grid-cols-3 gap-2.5">
             <Tile title="Breaks"><Big>{data?.breaks_taken ?? 0}</Big><div className="text-[11px] text-white/60">{data?.breaks_skipped ?? 0} skipped</div></Tile>
-            <Tile title="Water"><Big>{hydration}</Big>
-              <button onClick={async () => setHydration((await api.logHydration(1)).total_today)} className="text-xs text-hud-teal">+ glass</button></Tile>
+            <Tile title="Water"><Big>{hydration}<span className="text-xs text-white/60"> / {goal}</span></Big>
+              <button data-sfx="water_drop" onClick={async () => setHydration((await api.logHydration(1)).total_today)} className="text-xs text-hud-teal">+ glass</button></Tile>
             <Tile title="Active days"><Big>{journey?.days_active ?? 0}</Big><div className="text-[11px] text-white/60">with a break</div></Tile>
           </div>
 

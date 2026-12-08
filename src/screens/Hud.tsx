@@ -8,6 +8,9 @@ import { PLATES, realmOf, type PlateName } from "../world/plates";
 // Rust closes this window when a break starts, snoozes or is skipped.
 export default function Hud({ query }: { query: URLSearchParams }) {
   const anchor = query.get("anchor");
+  if (query.get("water")) {
+    return <WaterCard glasses={Number(query.get("n") ?? 0)} goal={Number(query.get("goal") ?? 8)} />;
+  }
   return anchor ? (
     <AnchorCard kind={anchor} label={query.get("label") ?? anchor} urgent={query.get("urgent") === "1"} />
   ) : (
@@ -56,7 +59,7 @@ function BreakCard({ query }: { query: URLSearchParams }) {
     <Card plate={realmOf(protocol.category).plate}>
       <div className="flex items-start justify-between gap-2">
         <span className="font-display text-[17px] leading-tight">{protocol.name}</span>
-        <button onClick={() => api.skipBreak(breakId, "not_now")} aria-label="Skip this break"
+        <button data-sfx="skip" onClick={() => api.skipBreak(breakId, "not_now")} aria-label="Skip this break"
           className="text-white/60 hover:text-white">✕</button>
       </div>
       <p className="mt-0.5 text-[11px] leading-snug text-white/75 line-clamp-2">{protocol.mechanism}</p>
@@ -67,6 +70,25 @@ function BreakCard({ query }: { query: URLSearchParams }) {
           className="btn-ghost flex-1 !py-1 !px-2 text-xs disabled:opacity-40">
           {noSnooze ? "No snoozes left" : "Snooze 5 min"}
         </button>
+      </div>
+    </Card>
+  );
+}
+
+// A glass of water, asked for at a steady rhythm. One tap logs it; "Later" brings the card back in about 15 minutes.
+function WaterCard({ glasses, goal }: { glasses: number; goal: number }) {
+  const left = Math.max(0, goal - glasses);
+  return (
+    <Card plate="lake" tone="#4fd1c5">
+      <div className="font-display text-[17px] leading-tight">Time for a glass of water</div>
+      <p className="mt-0.5 text-[11px] leading-snug text-white/75">
+        {glasses} of {goal} glasses today{left > 0 ? `. ${left} to go.` : "."}
+      </p>
+      <div className="mt-2 flex gap-2">
+        <button data-sfx="water_drop" onClick={() => api.waterDrank()} className="btn-glow flex-1 !py-1 !px-2 text-xs">
+          I drank a glass
+        </button>
+        <button onClick={() => api.waterLater()} className="btn-ghost flex-1 !py-1 !px-2 text-xs">Later</button>
       </div>
     </Card>
   );

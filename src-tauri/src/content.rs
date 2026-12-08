@@ -144,9 +144,39 @@ fn in_hours(p: &Protocol, hour: u8) -> bool {
     hour >= a && hour < b
 }
 
-/// Pick the best protocol for the current context. Mirrors the Phase 3
-/// priority order; critical eye/lumbar always win. `turn` rotates the rest
-/// through the whole library, so no drill is left unused.
+/// The drills worth offering on their own in this category right now.
+fn pool(cat: Category, hour: u8, limitations: &[String], max_s: u32) -> Vec<&'static Protocol> {
+    PACK.iter()
+        .filter(|p| p.category == cat && p.duration_s <= max_s)
+        .filter(|p| !NOT_AUTO.contains(&p.id))
+        .filter(|p| in_hours(p, hour) && allowed_for(p, limitations))
+        .collect()
+}
+
+/// The candidate offered longest ago, or never. `recent` lists the ids offered
+/// lately, newest first. Ties go to the earlier drill in the pack.
+fn least_recent(cands: &[&'static Protocol], recent: &[&str]) -> Option<&'static Protocol> {
+    cands.iter().copied().max_by_key(|p| {
+        let age = recent.iter().position(|r| *r == p.id).unwrap_or(usize::MAX);
+        let slot = PACK.iter().position(|q| q.id == p.id).unwrap_or(0);
+        (age, std::cmp::Reverse(slot))
+    })
+}
+
+fn only(ids: &[&str], hour: u8, limitations: &[String]) -> Vec<&'static Protocol> {
+    ids.iter()
+        .map(|id| find(id))
+        .filter(|p| allowed_for(p, limitations) && (in_hours(p, hour) || p.id == "breath.478" && (hour >= 21 || hour < 7)))
+        .collect()
+}
+
+/// Pick what to offer. Eye drills, movement and breathing all get their turn:
+/// the 20-minute prompt alternates between an eye drill and a quick movement;
+/// the main break follows move, breathe, move, breathe; late at night and under
+/// strain the choices turn calm. Within each kind, the drill offered longest
+/// ago comes next, so nothing in the library sits unused.
+/// `recent` is the ids offered lately, newest first; `main_index` counts the
+/// main breaks offered so far.
 pub fn select(
     phase: DayPhase,
     hour: u8,
@@ -154,33 +184,44 @@ pub fn select(
     need_eye: bool,
     need_lumbar: bool,
     limitations: &[String],
-    turn: u64,
+    recent: &[&str],
+    main_index: u64,
 ) -> &'static Protocol {
     if need_eye {
-        return find("eye.202020");
+        let eye = pool(Category::Eye, hour, limitations, 80);
+        let quick = pool(Category::Move, hour, limitations, 125);
+        let last = recent.iter().find_map(|r| {
+            let p = PACK.iter().find(|p| p.id == *r)?;
+            matches!(p.category, Category::Eye | Category::Move).then_some(p.category)
+        });
+        let pick = if last == Some(Category::Eye) && !quick.is_empty() { &quick } else { &eye };
+        return least_recent(pick, recent)
+            .or_else(|| least_recent(&eye, recent))
+            .unwrap_or_else(|| find("eye.202020"));
     }
     if need_lumbar {
-        return find("move.backext"); // back-safe default decompression
+        let back: Vec<_> = pool(Category::Move, hour, limitations, 125)
+            .into_iter()
+            .filter(|p| matches!(p.id, "move.backext" | "move.catcow" | "move.twist"))
+            .collect();
+        return least_recent(&back, recent).unwrap_or_else(|| find("move.backext"));
     }
-    match phase {
-        DayPhase::WindDown | DayPhase::Night => {
-            return find(if hour >= 2 { "breath.478" } else { "breath.box" })
-        }
-        _ => {}
+    let calm = matches!(phase, DayPhase::WindDown | DayPhase::Night);
+    if calm || strain > 65.0 {
+        let breath = only(&["breath.478", "breath.box", "breath.coherent", "breath.nadi", "breath.bhramari"], hour, limitations);
+        let gentle = only(&["move.catcow", "move.neck", "move.shoulder", "move.chestopen"], hour, limitations);
+        let eyes = only(&["eye.palming", "eye.blink"], hour, limitations);
+        let pattern: [&Vec<&'static Protocol>; 4] = if calm { [&breath, &gentle, &breath, &eyes] } else { [&breath, &breath, &gentle, &breath] };
+        let pick = pattern[(main_index % 4) as usize];
+        return least_recent(pick, recent)
+            .or_else(|| least_recent(&breath, recent))
+            .unwrap_or_else(|| find("breath.coherent"));
     }
-    if strain > 65.0 {
-        return find("breath.bhramari");
-    }
-    let pool: Vec<&'static Protocol> = PACK
-        .iter()
-        .filter(|p| p.category != Category::Meditation)
-        .filter(|p| !NOT_AUTO.contains(&p.id))
-        .filter(|p| in_hours(p, hour) && allowed_for(p, limitations))
-        .collect();
-    if pool.is_empty() {
-        return find("breath.coherent");
-    }
-    pool[(turn % pool.len() as u64) as usize]
+    let want = [Category::Move, Category::Breath, Category::Move, Category::Breath][(main_index % 4) as usize];
+    let pick = pool(want, hour, limitations, u32::MAX);
+    least_recent(&pick, recent)
+        .or_else(|| least_recent(&pool(Category::Breath, hour, limitations, u32::MAX), recent))
+        .unwrap_or_else(|| find("breath.coherent"))
 }
 
 /// The background each protocol gets when the user leaves it on Auto.
@@ -207,22 +248,67 @@ pub fn find(id: &str) -> &'static Protocol {
 mod tests {
     use super::*;
 
-    #[test]
-    fn rotation_reaches_many_drills_and_respects_limits() {
-        let limits = vec!["wrist".to_string(), "neck".to_string()];
-        let mut seen = std::collections::HashSet::new();
-        for turn in 0..40 {
-            let p = select(DayPhase::Day, 15, 10.0, false, false, &limits, turn);
-            assert_ne!(p.id, "move.wrist");
-            assert_ne!(p.id, "move.neck");
-            seen.insert(p.id);
+    /// Run a long day of breaks the way the engine does, feeding each pick back as history.
+    fn day(limits: &[String], phase: DayPhase, hour: u8, strain: f64) -> Vec<&'static Protocol> {
+        let mut recent: Vec<&str> = Vec::new();
+        let mut main = 0u64;
+        let mut out = Vec::new();
+        for i in 0..42 {
+            let micro = i % 3 != 2; // two eye prompts, then a main break
+            let p = select(phase, hour, strain, micro, false, limits, &recent, main);
+            if !micro {
+                main += 1;
+            }
+            recent.insert(0, p.id);
+            out.push(p);
         }
-        assert!(seen.len() > 8, "only {} drills in rotation", seen.len());
+        out
     }
 
     #[test]
-    fn critical_breaks_win() {
-        assert_eq!(select(DayPhase::Day, 15, 90.0, true, false, &[], 3).id, "eye.202020");
-        assert_eq!(select(DayPhase::Day, 15, 90.0, false, true, &[], 3).id, "move.backext");
+    fn a_day_uses_movement_breathing_and_eyes_not_only_eyes() {
+        let d = day(&[], DayPhase::Day, 15, 10.0);
+        let count = |c: Category| d.iter().filter(|p| p.category == c).count();
+        assert!(count(Category::Eye) < d.len() * 6 / 10, "eyes are {} of {}", count(Category::Eye), d.len());
+        assert!(count(Category::Move) >= d.len() / 4, "movement only {}", count(Category::Move));
+        assert!(count(Category::Breath) >= d.len() / 8, "breathing only {}", count(Category::Breath));
+        let ids: std::collections::HashSet<_> = d.iter().map(|p| p.id).collect();
+        assert!(ids.len() >= 12, "only {} different drills in a day", ids.len());
+    }
+
+    #[test]
+    fn the_same_drill_is_never_offered_twice_running() {
+        for p in [DayPhase::Day, DayPhase::Night] {
+            let d = day(&[], p, 15, 10.0);
+            for w in d.windows(2) {
+                assert_ne!(w[0].id, w[1].id);
+            }
+        }
+    }
+
+    #[test]
+    fn limits_are_respected_and_the_back_still_gets_care() {
+        let limits = vec!["wrist".to_string(), "neck".to_string(), "lumbar".to_string()];
+        let d = day(&limits, DayPhase::Day, 15, 10.0);
+        assert!(d.iter().all(|p| p.id != "move.wrist" && p.id != "move.neck" && p.id != "move.twist"));
+        assert!(d.iter().any(|p| p.id == "move.backext"));
+        assert!(d.iter().any(|p| p.id == "move.catcow"));
+    }
+
+    #[test]
+    fn nights_and_strain_turn_calm_but_still_vary() {
+        let night = day(&[], DayPhase::Night, 3, 10.0);
+        let ids: std::collections::HashSet<_> = night.iter().map(|p| p.id).collect();
+        assert!(ids.len() >= 6, "night day used {} drills", ids.len());
+        let strained = day(&[], DayPhase::Day, 15, 90.0);
+        assert!(strained.iter().any(|p| p.category == Category::Breath));
+    }
+
+    #[test]
+    fn critical_back_break_wins_and_alternates() {
+        let a = select(DayPhase::Day, 15, 10.0, false, true, &[], &[], 0);
+        assert_eq!(a.id, "move.backext");
+        let b = select(DayPhase::Day, 15, 10.0, false, true, &[], &[a.id], 0);
+        assert_ne!(b.id, a.id);
     }
 }

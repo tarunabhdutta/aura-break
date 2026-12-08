@@ -1,8 +1,8 @@
 # Builds the AURA BREAK Android app: the phone web build, the Android shell, a signed APK, and its checks.
-#   .\mobile\build_apk.ps1 -Version 1.2.0
+#   .\mobile\build_apk.ps1 -Version 1.4.0
 # Needs the Android toolchain (JDK 21, Android SDK 35) in a folder called _android_toolchain beside the project folder,
 # or in the folder named by the environment variable AURABREAK_ANDROID_TOOLS, and the signing key in mobile\signing.
-param([string]$Version = "1.2.0")
+param([string]$Version = "1.4.0")
 
 $ErrorActionPreference = "Continue"   # native tools print progress on stderr; failures are caught by their exit codes
 $mobile = $PSScriptRoot

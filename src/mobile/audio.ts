@@ -93,6 +93,14 @@ export const audio = {
     if (b) play(b, false, 0.9);
   },
 
+  // Sound effects: breath phases, taps, arrivals, lanterns. Their own switch and level.
+  async sfx(name: string) {
+    if (load().settings.sfx_on === "off") return;
+    const c = context(); if (!c) return;
+    const b = await buffer(`sfx/${name}.ogg`);
+    if (b) play(b, false, level("sfx_volume", 0.7));
+  },
+
   async word(name: string) {
     if (!voiceOn()) return;
     const c = context(); if (!c) return;

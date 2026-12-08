@@ -1,4 +1,4 @@
-# ============================================================================
+﻿# ============================================================================
 #  AURA BREAK - Portable Build  (NO INSTALL needed)
 #
 #  Produces a self-contained folder + zip you can drop on a USB / SSD and run
@@ -12,10 +12,10 @@
 #  Usage (after .\build_installer.ps1 has compiled the app at least once,
 #  or run the cargo/pnpm build steps yourself):
 #      .\make_portable.ps1
-#      .\make_portable.ps1 -Version 1.2.0
+#      .\make_portable.ps1 -Version 1.5.2
 # ============================================================================
 [CmdletBinding()]
-param([string]$Version = "1.2.0")
+param([string]$Version = "1.5.2")
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 

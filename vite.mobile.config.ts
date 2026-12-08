@@ -22,7 +22,7 @@ export default defineConfig({
       closeBundle() {
         const from = path.resolve(__dirname, "src-tauri", "assets");
         const to = path.resolve(__dirname, "mobile", "www", "audio");
-        for (const dir of ["vo", "cues", "ambient"]) {
+        for (const dir of ["vo", "cues", "ambient", "sfx"]) {
           fs.mkdirSync(path.join(to, dir), { recursive: true });
           for (const f of fs.readdirSync(path.join(from, dir))) {
             if (/\.(ogg|wav)$/.test(f)) fs.copyFileSync(path.join(from, dir, f), path.join(to, dir, f));

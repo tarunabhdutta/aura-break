@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { breathSfx } from "../lib/sfx";
 import * as Tabs from "@radix-ui/react-tabs";
 import { motion } from "framer-motion";
 import { api, minToHHMM, type RoutineAnchor } from "../lib/ipc";
@@ -59,6 +60,11 @@ export default function Settings() {
                     : <>Meals and your yoga class are <b className="text-white">mandatory</b> — you can move the
                   time within its allowed window, but the app keeps them in your day.</>}
                 </p>
+                {!MOBILE && (
+                  <Toggle label="Start AURA BREAK when Windows starts"
+                    on={settings.autostart !== "off"}
+                    onToggle={(v) => set("autostart", v ? "on" : "off")} />
+                )}
                 <SunArc anchors={anchors} />
                 {anchors.map((a) => (
                   <div key={a.id} className="glass row">
@@ -93,8 +99,29 @@ export default function Settings() {
                 <Choice label="Focus cycle" value={settings.cycle_mode ?? "52_17"}
                   onChange={(v) => set("cycle_mode", v)}
                   options={[["25_5", "25 min focus"], ["52_17", "52 min focus"], ["90_20", "90 min focus"]]} />
+                {!MOBILE && <Choice label="Short prompt between main breaks (an eye drill or a quick movement)" value={settings.micro_interval_min ?? "20"}
+                  onChange={(v) => set("micro_interval_min", v)}
+                  options={[["10", "Every 10 min"], ["15", "Every 15 min"], ["20", "Every 20 min"], ["30", "Every 30 min"], ["45", "Every 45 min"], ["60", "Every 60 min"], ["0", "Off"]]} />}
                 {MOBILE && <Toggle label="Break reminders" on={settings.reminders !== "off"}
                   onToggle={(v) => set("reminders", v ? "on" : "off")} />}
+                <Toggle label="Water reminders: a card asks for a glass of water while you work"
+                  on={settings.water_on !== "off"}
+                  onToggle={(v) => set("water_on", v ? "on" : "off")} />
+                {settings.water_on !== "off" && (
+                  <>
+                    <Choice label="Remind me every" value={settings.water_every_min ?? "60"}
+                      onChange={(v) => set("water_every_min", v)}
+                      options={[["30", "30 min"], ["45", "45 min"], ["60", "1 hour"], ["90", "90 min"], ["120", "2 hours"]]} />
+                    <Choice label="Glasses a day" value={settings.water_goal ?? "8"}
+                      onChange={(v) => set("water_goal", v)}
+                      options={[["6", "6"], ["8", "8"], ["10", "10"], ["12", "12"]]} />
+                    <p className="text-white/60 text-xs">
+                      {MOBILE
+                        ? "Reminders come only inside your work hours, and stop for the day once the glasses are done. Logging a glass restarts the wait."
+                        : "The wait counts only time you are working at the screen, so nothing comes while you are away or on a break. It stops for the day once the glasses are done, and a glass you log restarts the wait."}
+                    </p>
+                  </>
+                )}
                 {!MOBILE && <Toggle label="Lock the keyboard and mouse for 90 seconds after 4 unbroken hours, if I keep ignoring breaks"
                   on={settings.lockout_enabled === "true"}
                   onToggle={(v) => set("lockout_enabled", v ? "true" : "false")} />}
@@ -109,6 +136,10 @@ export default function Settings() {
                   onToggle={(v) => set("voice_on", v ? "on" : "off")} />
                 <Level label="Voice volume" value={settings.voice_volume ?? "1.0"}
                   onChange={(v) => set("voice_volume", v)} />
+                <Toggle label="Sound effects: breath tones, taps, lanterns" on={settings.sfx_on !== "off"}
+                  onToggle={(v) => set("sfx_on", v ? "on" : "off")} />
+                <Level label="Effects volume" value={settings.sfx_volume ?? "0.7"}
+                  onChange={(v) => set("sfx_volume", v)} />
                 <Toggle label="Valley music on the dashboard" on={settings.valley_music === "on"}
                   onToggle={(v) => set("valley_music", v ? "on" : "off")} />
                 <div className="glass p-4">
@@ -140,6 +171,10 @@ export default function Settings() {
                     {previewing ? "Stop background" : "Hear background"}
                   </button>
                   <button onClick={() => api.playWord("say_done")} className="btn-ghost">Hear voice</button>
+                  <button data-sfx="none" className="btn-ghost" onClick={() => {
+                    breathSfx("in", 4);
+                    setTimeout(() => breathSfx("out", 4), 4000);
+                  }}>Hear a breath</button>
                 </div>
                 <p className="text-white/60 text-xs">Binaural tracks work best on headphones.</p>
               </Tabs.Content>

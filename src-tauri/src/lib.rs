@@ -1,11 +1,13 @@
 // AURA BREAK core library. Wires the Rust subsystems into the Tauri shell.
 // OFFLINE-ONLY: no HTTP client crate is a dependency anywhere in this tree.
 
+mod single_instance;
 mod audio_player;
 mod break_engine;
 mod circadian;
 mod content;
 mod db;
+mod hydration;
 mod idle_monitor;
 mod input_dynamics;
 mod ipc;
@@ -34,7 +36,14 @@ pub fn run() {
     let data_dir = db::data_dir().expect("resolve %APPDATA%/AuraBreak");
     std::fs::create_dir_all(&data_dir).expect("create data dir");
 
+    let backups = data_dir.join("backups");
+    if let Some(b) = db::restore_if_missing(&data_dir.join("data.sqlite"), &backups) {
+        log::warn!("database was missing; restored from {}", b.display());
+    }
     let database = db::Db::open(&data_dir.join("data.sqlite")).expect("open database");
+    if let Err(e) = database.backup(&backups) {
+        log::warn!("startup backup failed: {e}");
+    }
     let input = Arc::new(input_dynamics::InputDynamics::new());
 
     let mut strain = strain_engine::StrainEngine::new();
@@ -49,6 +58,11 @@ pub fn run() {
         input: input.clone(),
     };
 
+    // A second launch shows the first one's window and quits.
+    if !single_instance::claim() {
+        return;
+    }
+
     tauri::Builder::default()
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -58,6 +72,18 @@ pub fn run() {
         .setup(move |app| {
             let handle = app.handle().clone();
 
+            // Every 6 hours the day's backup is refreshed (the app is often left running for days).
+            {
+                let h = handle.clone();
+                let dir = backups.clone();
+                std::thread::spawn(move || loop {
+                    std::thread::sleep(std::time::Duration::from_secs(6 * 3600));
+                    if let Err(e) = h.state::<AppState>().db.lock().backup(&dir) {
+                        log::warn!("scheduled backup failed: {e}");
+                    }
+                });
+            }
+
             // Integrity check — a bad asset is logged, and the app still runs.
             if let Err(e) = manifest_verify::verify_assets(&handle) {
                 log::error!("asset integrity check failed: {e}");
@@ -65,6 +91,8 @@ pub fn run() {
 
             audio_player::apply_levels(&handle);
             notifier::install_tray(&handle)?;
+            single_instance::listen(handle.clone());
+            apply_autostart(&handle);
 
             // Tier 0/1 sensing hooks (no permission needed).
             input_dynamics::start(input.clone());
@@ -84,6 +112,9 @@ pub fn run() {
             ipc::complete_break,
             ipc::log_manual_break,
             ipc::log_hydration,
+            ipc::water_drank,
+            ipc::water_later,
+            ipc::get_water_status,
             ipc::log_meal,
             ipc::submit_energy,
             ipc::submit_mood,
@@ -99,6 +130,7 @@ pub fn run() {
             ipc::stop_session_audio,
             ipc::finish_session_audio,
             ipc::play_word,
+            ipc::play_sfx,
             ipc::preview_ambient,
             ipc::set_valley_music,
             ipc::anchor_done,
@@ -122,4 +154,30 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("error while running AURA BREAK");
+}
+
+/// Start with Windows, unless the user turned it off in Settings. Portable and
+/// test runs never touch the registry. Called at start and when the switch changes.
+pub fn apply_autostart(app: &tauri::AppHandle) {
+    use tauri::Manager;
+    use tauri_plugin_autostart::ManagerExt;
+    if std::env::var_os("AURABREAK_PORTABLE_DATA").is_some() {
+        return;
+    }
+    let want = app
+        .state::<AppState>()
+        .db
+        .lock()
+        .get_setting("autostart")
+        .as_deref()
+        != Some("off");
+    let launcher = app.autolaunch();
+    let on = launcher.is_enabled().unwrap_or(false);
+    if want && !on {
+        if let Err(e) = launcher.enable() {
+            log::warn!("could not turn on start with Windows: {e}");
+        }
+    } else if !want && on {
+        let _ = launcher.disable();
+    }
 }

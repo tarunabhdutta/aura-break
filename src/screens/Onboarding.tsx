@@ -209,7 +209,7 @@ function BodyMap({ picked, onPick }: { picked: string[]; onPick: (r: string) => 
       {zones.map((z, i) => {
         const on = picked.includes(z.id);
         return (
-          <circle key={i} cx={z.x} cy={z.y} r={z.r} onClick={() => onPick(z.id)}
+          <circle key={i} data-sfx="ui_tap" cx={z.x} cy={z.y} r={z.r} onClick={() => onPick(z.id)}
             className="cursor-pointer transition-all"
             fill={on ? "rgba(240,181,79,.85)" : "rgba(240,181,79,.14)"}
             stroke={on ? "#ffe2a8" : "rgba(255,255,255,.45)"} strokeWidth="1"
