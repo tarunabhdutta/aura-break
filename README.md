@@ -37,7 +37,7 @@ The whole app is one living valley. Aura, a small water spirit, guides you. Each
 
 ## Install
 
-No prebuilt installer is published yet, so build from source.
+**[Download the latest installer](https://github.com/tarunabhdutta/aura-break/releases/latest)** (Windows and Android, version 1.5.2). The source below is an earlier version (1.2.0). To build it yourself:
 
 1. Download this repository as a zip and unzip it, or `git clone` it.
 2. Right-click `setup_prerequisites.ps1` and choose **Run with PowerShell** (once).
